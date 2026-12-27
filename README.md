@@ -1,6 +1,6 @@
 # Sahay+
 
-[![CI](https://github.com/kunal-shetty/sahayPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/kunal-shetty/sahayPlus/actions/workflows/ci.yml)
+[![CI](https://github.com/kunal-shetty/sahay-plus/actions/workflows/ci.yml/badge.svg)](https://github.com/kunal-shetty/sahay-plus/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1B6B5F.svg)](LICENSE)
 
 A medicine routine shared by one family. The care receiver sees one medicine at
