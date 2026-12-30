@@ -54,6 +54,21 @@ export const api = {
         /** The language this person reads messages in. */
         setLanguage: (language: Lang) =>
             request<{ user: any }>("/auth/me", { method: "PATCH", body: JSON.stringify({ language }) }),
+
+        /** Agrees to the text of this version (lib/consent.ts). */
+        consent: (consent: number, language: Lang) =>
+            request<{ user: any }>("/auth/me", { method: "PATCH", body: JSON.stringify({ consent, language }) }),
+
+        /** Emails a link for choosing a new password. */
+        forgotPassword: (email: string) =>
+            request<{ ok: true }>("/auth/password", { method: "POST", body: JSON.stringify({ email }) }),
+
+        /** Everything Sahay+ keeps about you. */
+        exportData: () => request<Record<string, unknown>>("/auth/export"),
+
+        /** Deletes the account for good. */
+        deleteAccount: (password: string) =>
+            request<{ ok: true }>("/auth/me", { method: "DELETE", body: JSON.stringify({ password }) }),
     },
 
     /** Care codes (care receivers). */
@@ -432,7 +447,7 @@ export interface CircleSummary {
     access: "receiver" | "primary" | "member";
     status: "active" | "pending";
     care_receiver: { id: string; name: string; nickname: string | null };
-    primary_caregiver_id: string;
+    primary_caregiver_id: string | null;
 }
 
 /** One person in a circle's care team. */
