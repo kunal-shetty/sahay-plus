@@ -61,10 +61,11 @@ public class CareScreen extends Screen {
         ViewGroup list = find(R.id.list);
         list.removeAllViews();
         long now = System.currentTimeMillis();
-        List<JSONObject> late = Doses.late(c, now, Doses.LATE);
+        int late = 0;
         int taken = 0;
-        for (JSONObject m : Json.list(c, "medicines")) {
-            boolean isLate = late.contains(m);
+        for (JSONObject m : Doses.now(c, now)) {
+            boolean isLate = Doses.open(m) && now >= Doses.at(m) + Doses.LATE * Day.MINUTE;
+            if (isLate) late++;
             if (m.optBoolean("taken")) taken++;
             String at = Json.str(m, "taken_at"), state = m.optBoolean("taken") ? "Taken" + (at.isEmpty() ? "" : " at " + Day.clock(Day.ms(at)))
                     : m.optBoolean("skipped") ? "Skipped" : (isLate ? "Not taken, due " : "Due ") + Day.clock(Json.str(m, "time"));
@@ -72,13 +73,14 @@ public class CareScreen extends Screen {
             if (isLate || m.optBoolean("taken")) ((TextView) row.findViewById(R.id.sub)).setTextColor(requireContext().getColor(isLate ? R.color.bad : R.color.good));
         }
         int all = list.getChildCount();
+        String none = Json.list(c, "medicines").isEmpty() ? "No medicines yet" : "No medicines today";
         this.<TextView>find(R.id.listTitle).setText("Today's medicines");
-        this.<TextView>find(R.id.progress).setText(all == 0 ? "No medicines yet" : taken + " of " + all + " medicines taken" + (late.isEmpty() ? "" : ", " + late.size() + " late"));
+        this.<TextView>find(R.id.progress).setText(all == 0 ? none : taken + " of " + all + " medicines taken" + (late == 0 ? "" : ", " + late + " late"));
         LinearProgressIndicator bar = find(R.id.bar);
         Ui.show(bar, all > 0);
         bar.setMax(Math.max(1, all));
         bar.setProgressCompat(taken, true);
-        if (all == 0) Ui.empty(list, "No medicines yet. Add them under Medicines.");
+        if (all == 0) Ui.empty(list, none + (Json.list(c, "medicines").isEmpty() ? ". Add them under Medicines." : "."));
 
         ViewGroup events = find(R.id.events);
         events.removeAllViews();
@@ -110,12 +112,12 @@ public class CareScreen extends Screen {
         }
     }
     private void change(JSONObject m) {
-        String id = Json.str(m, "id");
+        String dose = Json.str(m, "key");
         JSONObject c = Api.circle();
-        boolean open = !m.optBoolean("taken") && !m.optBoolean("skipped");
-        String[] what = open ? new String[]{"They took it", "Skip it today"} : new String[]{"Undo, it's not taken yet"};
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(Json.str(m, "name"))
-                .setItems(what, (d, i) -> Alarms.mark(requireContext(), c, id, open && i == 0, !open)).show();
+        boolean open = Doses.open(m);
+        String[] what = open ? new String[]{"They took it", "Skip this dose"} : new String[]{"Undo, it's not taken yet"};
+        new MaterialAlertDialogBuilder(requireContext()).setTitle(Json.str(m, "name") + ", " + Day.clock(Json.str(m, "time")))
+                .setItems(what, (d, i) -> Alarms.mark(requireContext(), c, dose, open && i == 0, !open)).show();
     }
     private void choose() {
         List<JSONObject> all = Json.list(Api.home(), "circles");
