@@ -10,7 +10,7 @@ public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         Api.init(this);
-        Notes.channels(this);
+        Lang.start(this); // also names the notification channels
         Push.start(this);
         Sync.often(this);
         Alarms.update(this, false);
