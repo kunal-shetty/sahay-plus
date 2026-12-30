@@ -92,6 +92,7 @@ function query(table: string) {
     eq: (c: string, v: any) => (filters.push((r) => r[c] === v), b),
     neq: (c: string, v: any) => (filters.push((r) => r[c] !== v), b),
     in: (c: string, v: any[]) => (filters.push((r) => v.includes(r[c])), b),
+    gt: (c: string, v: any) => (filters.push((r) => r[c] > v), b),
     gte: (c: string, v: any) => (filters.push((r) => r[c] >= v), b),
     not: (c: string, _op: string, v: string) => (filters.push((r) => r[c] != null && !like(r[c], v)), b),
     order: (col: string, o: any = {}) => (order.push({ col, up: o.ascending !== false }), b),
@@ -104,8 +105,15 @@ function query(table: string) {
   return b;
 }
 
+/** Database functions, by name. */
+export const functions: Record<string, (args: any) => unknown> = {};
+
 export const supabase = {
   from: query,
+  rpc: async (name: string, args?: any) =>
+    functions[name]
+      ? { data: functions[name](args), error: null }
+      : { data: null, error: { message: `no function ${name}` } },
   auth: {
     getClaims: async (token: string) =>
       tokens[token]
