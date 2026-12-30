@@ -64,6 +64,19 @@ final class Ui {
         return v;
     }
     static void empty(ViewGroup into, String text) { row(into, R.drawable.ic_heart, Tint.MINT, text, "", null, null); }
+    /** A button for each language, in place of what was there. */
+    static void languages(ViewGroup into) {
+        into.removeAllViews();
+        for (int i = 0; i < Lang.IDS.length; i++) {
+            String id = Lang.IDS[i];
+            TextView b = (TextView) LayoutInflater.from(into.getContext()).inflate(R.layout.quick, into, false);
+            b.setText(Lang.NAMES[i]);
+            b.setSelected(id.equals(Lang.chosen()));
+            b.setAlpha(b.isSelected() ? 1 : 0.6f);
+            b.setOnClickListener(v -> Lang.choose(id));
+            into.addView(b);
+        }
+    }
     /** Opens the dialler with the number filled in. The person presses call. */
     static void dial(Context c, String number) {
         try { c.startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))); }
