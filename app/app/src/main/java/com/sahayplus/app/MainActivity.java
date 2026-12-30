@@ -1,6 +1,7 @@
 package com.sahayplus.app;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.hardware.Sensor;
@@ -41,8 +42,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private TextView banner;
     private Runnable later, allowed;
     private boolean moving;
+    private String made = "";
     private ActivityResultLauncher<String[]> permission;
 
+    @Override protected void attachBaseContext(Context c) { made = Lang.ui(); super.attachBaseContext(Lang.wrap(c)); }
     @Override protected void onCreate(Bundle saved) {
         EdgeToEdge.enable(this, BARS, BARS);
         super.onCreate(saved);
@@ -116,13 +119,14 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             return true;
         }, ok -> Ui.show(banner, false), e -> {
             if (!Api.loggedIn()) return;
-            banner.setText(e.status == 0 ? "You're offline. What you do is saved and sent when you're back." : e.getMessage());
+            banner.setText(e.status == 0 ? Lang.s(R.string.offline) : e.getMessage());
             Ui.show(banner, true);
             changed();
         });
     }
     /** A saved copy changed: whatever is on screen draws again. */
     private void changed() {
+        if (!made.equals(Lang.ui())) { recreate(); return; } // another language
         Screen s = screen();
         if (s == null || s.gone()) return;
         if (Check.open() && !(s instanceof CheckScreen) && Api.loggedIn()) { go(() -> push(new CheckScreen())); return; }
