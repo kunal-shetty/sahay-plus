@@ -41,7 +41,9 @@ final class Day {
     /** "2:05 PM" today, "3 Dec, 2:05 PM" before that. */
     static String when(String iso) {
         long ms = ms(iso);
-        if (ms == 0) return "";
+        return ms == 0 ? "" : when(ms);
+    }
+    static String when(long ms) {
         return of(ms).toString().equals(today()) ? clock(ms) : of(ms).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag(Lang.ui()))) + ", " + clock(ms);
     }
 
