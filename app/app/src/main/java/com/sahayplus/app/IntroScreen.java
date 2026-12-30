@@ -42,16 +42,7 @@ public class IntroScreen extends Screen {
             }
             page.setAlpha(1 - away);
         });
-        LinearLayout languages = find(R.id.languages);
-        for (int i = 0; i < Lang.IDS.length; i++) {
-            String id = Lang.IDS[i];
-            TextView b = (TextView) LayoutInflater.from(requireContext()).inflate(R.layout.quick, languages, false);
-            b.setText(Lang.NAMES[i]);
-            b.setSelected(id.equals(Lang.chosen()));
-            b.setAlpha(b.isSelected() ? 1 : 0.6f);
-            b.setOnClickListener(v -> Lang.choose(id));
-            languages.addView(b);
-        }
+        Ui.languages(find(R.id.languages));
         LinearLayout dots = find(R.id.dots);
         for (int i = 0; i <= ROLE; i++) {
             View d = new View(requireContext());
