@@ -5,6 +5,9 @@ The most important changes, newest first.
 ## Unreleased
 
 ### Added
+- Hindi and Marathi for care receivers: screens, alarms and notifications.
+- The alarm screen says which medicine to take, also offline.
+- Messages are shown in each person's language, with the original one tap away.
 - Medicines can be taken several times a day, on chosen weekdays, between two
   dates, and at night. Every dose has its own alarm, record and warning.
 - Supply is an amount that goes down with each dose taken.
@@ -16,6 +19,7 @@ The most important changes, newest first.
 - Guides in `docs/`, a license, and contribution and security notes.
 
 ### Changed
+- Voice uses Sarvam AI, and understands Hindi and Marathi better.
 - Settings and the medicine form keep the menu on screen.
 - An SOS is always the first thing on the dashboard.
 - Recent activity names the day when it wasn't today.
