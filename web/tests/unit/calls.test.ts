@@ -186,8 +186,12 @@ describe('what calls cost', () => {
 
 it('saves only a real Indian mobile number, and an empty one stops calls', async () => {
   tokens[ANITA] = ANITA;
-  const save = (value: unknown) => patchMe(new NextRequest('http://localhost/api/auth/me', { method: 'PATCH', headers: { Authorization: `Bearer ${ANITA}` }, body: JSON.stringify({ phone: value }) }));
+  const save = (value: unknown, again: unknown = value) => patchMe(new NextRequest('http://localhost/api/auth/me', { method: 'PATCH', headers: { Authorization: `Bearer ${ANITA}` }, body: JSON.stringify({ phone: value, phone_again: again }) }));
   expect((await save('088888 88888')).status).toBe(200);
+  expect(db.users[1].phone).toBe(phone(8));
+  // A wrong digit would ring a stranger, so it comes twice
+  for (const again of ['8888888889', '', null]) expect((await save('8888888888', again)).status).toBe(400);
+  expect((await save('8888888887', '+91 88888 88888')).status).toBe(400);
   expect(db.users[1].phone).toBe(phone(8));
   for (const bad of ['12345', '+14155550100', 5, '08888888888; drop']) expect((await save(bad)).status).toBe(400);
   expect((await save('')).status).toBe(200);
