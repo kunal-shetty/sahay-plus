@@ -46,8 +46,8 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
     typeof window !== "undefined" &&
     Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
-  // Transcribe recorded audio with Groq Whisper if speech recognition gave no results or hit an error
-  const transcribeWithWhisper = useCallback(
+  // Transcribe recorded audio on the server if speech recognition gave no results or hit an error
+  const transcribeOnServer = useCallback(
     async (audioBlob: Blob) => {
       if (audioBlob.size < 1000) return;
 
@@ -64,7 +64,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
 
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || "Whisper transcription failed");
+          throw new Error(data.error || "Transcription failed");
         }
 
         const recognizedText = (data.text || "").trim();
@@ -74,7 +74,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
           optionsRef.current?.onTranscript?.(recognizedText, true);
         }
       } catch (err: any) {
-        console.warn("Whisper fallback error:", err);
+        console.warn("Transcription error:", err);
       } finally {
         setIsProcessing(false);
       }
@@ -93,7 +93,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
       recognitionRef.current = null;
     }
 
-    // 2. Stop MediaRecorder and trigger Whisper if native text was empty
+    // 2. Stop MediaRecorder and transcribe on the server if native text was empty
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
         mediaRecorderRef.current.stop();
@@ -120,7 +120,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
       stopListening();
     }, maxTimeout);
 
-    // 1. Always capture microphone stream for Whisper backup
+    // 1. Always capture microphone stream as a backup
     let stream: MediaStream | null = null;
     try {
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -142,7 +142,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
           const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
           audioChunksRef.current = [];
           if (!lastTranscriptRef.current.trim()) {
-            transcribeWithWhisper(audioBlob);
+            transcribeOnServer(audioBlob);
           }
         };
 
@@ -216,10 +216,10 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
         recognitionRef.current = recognition;
         recognition.start();
       } catch (err) {
-        console.warn("Could not start native speech, relying on Whisper recorder:", err);
+        console.warn("Could not start native speech, relying on the recorder:", err);
       }
     }
-  }, [clearTimer, hasNativeSpeech, stopListening, stopStream, transcribeWithWhisper]);
+  }, [clearTimer, hasNativeSpeech, stopListening, stopStream, transcribeOnServer]);
 
   useEffect(() => {
     return () => {
