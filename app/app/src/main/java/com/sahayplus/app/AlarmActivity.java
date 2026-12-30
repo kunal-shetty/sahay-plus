@@ -13,7 +13,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONObject;
 
-/** The medicine alarm, over the lock screen. One medicine at a time; it closes when none is due. */
+/** The medicine alarm, over the lock screen. One dose at a time; it closes when none is due. */
 public class AlarmActivity extends AppCompatActivity {
     private final Runnable again = this::draw;
 
@@ -39,14 +39,14 @@ public class AlarmActivity extends AppCompatActivity {
         Api.main.removeCallbacks(again);
         JSONObject m = Alarms.due();
         if (m == null) { finish(); return; }
-        String id = Json.str(m, "id");
+        String dose = Json.str(m, "key");
         ((TextView) findViewById(R.id.time)).setText(Day.clock(Json.str(m, "time")));
         ((TextView) findViewById(R.id.name)).setText(Json.str(m, "name"));
         Ui.text(findViewById(R.id.dosage), Ui.join(Json.str(m, "dosage"), Json.str(m, "food")));
         Ui.text(findViewById(R.id.about), Json.str(m, "about"));
-        findViewById(R.id.took).setOnClickListener(v -> { Alarms.take(this, Api.circle(), id); Ui.toast(this, "Noted. Take care."); draw(); });
-        findViewById(R.id.snooze).setOnClickListener(v -> { Alarms.snooze(this, id); draw(); });
-        findViewById(R.id.dismiss).setOnClickListener(v -> { Alarms.dismiss(this, id); draw(); });
+        findViewById(R.id.took).setOnClickListener(v -> { Alarms.take(this, Api.circle(), dose); Ui.toast(this, "Noted. Take care."); draw(); });
+        findViewById(R.id.snooze).setOnClickListener(v -> { Alarms.snooze(this, dose); draw(); });
+        findViewById(R.id.dismiss).setOnClickListener(v -> { Alarms.dismiss(this, dose); draw(); });
         Api.main.postDelayed(again, 3_000);
     }
 }
