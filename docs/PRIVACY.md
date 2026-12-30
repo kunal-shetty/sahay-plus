@@ -3,6 +3,28 @@
 What the software stores and where it goes. This describes the code. It is not a
 legal privacy policy: whoever runs Sahay+ for real families needs their own.
 
+## Consent
+
+Nobody's health data is saved or shown before the person agrees, in English, Hindi
+or Marathi. The server refuses it, not only the screen. A caregiver can't connect
+to a care receiver who hasn't agreed. The version and time are saved with the
+account. The words are in `web/lib/consent.ts` and at `/privacy`. If their meaning
+changes, raise the version there and in `ConsentScreen.java`. People who agreed
+before aren't asked again by the code: decide how to tell them.
+
+## Taking data out, and deleting it
+
+Both are under Settings, on the website and in the app.
+
+- **Download** gives a JSON file. A care receiver gets everything in their circle.
+  A caregiver gets their own account, messages, notes and handovers.
+- **Delete account** asks for the password and can't be undone. With a care
+  receiver, the whole circle goes. With a caregiver, their account and messages go;
+  if they were the main caregiver, whoever joined first after them takes over. If
+  there is nobody, the receiver is told, and the next person to enter the care
+  code takes over.
+- Supabase backups may keep deleted data until they expire.
+
 ## What is stored
 
 | Data | Who can see it |
@@ -45,7 +67,6 @@ sign-in and some settings in the browser.
 
 ## Not there yet
 
-- No button deletes an account or exports all its data. Whoever runs the
-  database has to do it.
+- Sign-up does not check that the email address is really yours.
 - Nothing is deleted automatically with age. Care notes leave their page after
   7 days but stay in the database.
