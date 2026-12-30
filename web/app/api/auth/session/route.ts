@@ -5,15 +5,10 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient, type Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
+import { visitorAuth as auth } from "@/lib/auth-server";
 import { supabase } from "@/lib/supabase";
 import { clientIp, enforceRateLimit, errorResponse, HttpError } from "@/lib/server-auth";
-
-/** A new client each time, so one person's session can never leak into another request. */
-const auth = () =>
-    createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-        auth: { persistSession: false, autoRefreshToken: false },
-    }).auth;
 
 const tokens = (s: Session) =>
     NextResponse.json({ access_token: s.access_token, refresh_token: s.refresh_token });
