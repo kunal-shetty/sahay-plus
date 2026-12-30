@@ -1,0 +1,46 @@
+name: Live app
+
+# After every deploy, and twice a day: is the live app really answering?
+# Off until the repository variable LIVE_CHECK is "on" (docs/DEPLOYMENT.md).
+on:
+  deployment_status:
+  schedule:
+    - cron: "15 1,13 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.LIVE_CHECK == 'on' && (github.event_name == 'schedule' ||
+      (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sign-in page, API and late dose check
+        env:
+          SITE: https://sahay-plus.vercel.app
+          COMMIT: ${{ github.event.deployment.sha }}
+        run: |
+          # The new version can take a moment to go live, so try for four minutes.
+          for try in $(seq 1 16); do
+            problems=""
+            page=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$SITE/login") || true
+            [ "$page" = 200 ] || problems="$problems- /login answered $page"$'\n'
+            api=$(curl -s -m 20 -o health.json -w '%{http_code}' "$SITE/api/health") || true
+            if [ "$api" != 200 ]; then
+              problems="$problems- /api/health answered $api"$'\n'
+            else
+              live=$(jq -r '.commit // empty' health.json)
+              if [ -n "$COMMIT" ] && [ -n "$live" ] && [ "$live" != "$COMMIT" ]; then
+                problems="$problems- an older version is still live ($live)"$'\n'
+              fi
+              [ "$(jq -r .late_doses_checked health.json)" = true ] ||
+                problems="$problems- the server is not checking for late doses (database/cron.sql)"$'\n'
+            fi
+            [ -z "$problems" ] && { echo "The live app works."; cat health.json; exit 0; }
+            [ "$try" -lt 16 ] && sleep 15
+          done
+          echo "::error::The live app has a problem"
+          printf '%s' "$problems"
+          exit 1
