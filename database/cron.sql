@@ -52,7 +52,7 @@ select cron.schedule('sahay-minute', '* * * * *', $$
       'Authorization', 'Bearer ' || (select key from private.cron)
     ),
     body := '{}'::jsonb,
-    timeout_milliseconds := 30000
+    timeout_milliseconds := 60000
   );
 $$);
 
