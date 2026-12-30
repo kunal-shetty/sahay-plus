@@ -32,6 +32,7 @@ public class AlarmActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT < 27) older();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_alarm);
+        Ui.show(findViewById(R.id.art), !Ui.large(findViewById(R.id.art))); // the medicine matters more
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root), (v, in) -> {
             Insets b = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             v.setPadding(b.left, b.top, b.right, b.bottom);
