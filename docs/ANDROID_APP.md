@@ -28,7 +28,7 @@ All classes are in `app/app/src/main/java/com/sahayplus/app/`.
 | `Outbox` | Actions waiting to be sent, in order |
 | `Offline` | Applies those actions to the saved copy, so the screen is right at once |
 | `Sync` | Sends and refreshes while the app is closed (WorkManager) |
-| `Doses` | When a medicine rings and when it is late. No Android code, so it is easy to test |
+| `Doses` | Which doses there are, when each rings and when it is late. No Android code, so it is easy to test |
 | `Alarms`, `AlarmActivity` | Sets exact alarms and rings over the lock screen |
 | `Notes`, `Push`, `PushService` | Notifications, from polling or Firebase |
 | `Help` | SOS: a 10 second countdown, then location if allowed |
@@ -45,7 +45,8 @@ All classes are in `app/app/src/main/java/com/sahayplus/app/`.
 | 180 | Takes the reminder off the screen | |
 
 "Remind me later" waits 10 minutes. The numbers are at the top of `Doses.java`.
-The 15 minutes must match `MISSED_AFTER_MIN` in `web/lib/record.ts`.
+The 15 minutes must match `MISSED_AFTER_MIN` in `web/lib/record.ts`, and the rules
+for planned doses must match `web/lib/schedule.ts`.
 
 ## Permissions
 
@@ -63,5 +64,5 @@ The 15 minutes must match `MISSED_AFTER_MIN` in `web/lib/record.ts`.
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-`DosesTest` covers ringing and late doses. `OfflineTest` covers changes made
+`DosesTest` covers schedules, ringing and late doses. `OfflineTest` covers changes made
 without a connection. Alarms, restarts and screens need a real phone.
