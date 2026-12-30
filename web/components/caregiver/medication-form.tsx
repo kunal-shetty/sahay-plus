@@ -8,14 +8,14 @@
 import { useState } from "react";
 import { useSahay } from "@/lib/sahay-context";
 import {
-  type TimeOfDay,
   type Medication,
   type MedicationColor,
   type MedicationShape,
   type FoodInstruction,
-  timeOfDayLabels,
 } from "@/lib/types";
-import { Camera, Check, Cloud, Moon, Sun, Trash2, X } from "lucide-react";
+import { Camera, Check, Plus, Trash2, X } from "lucide-react";
+import { planOf } from "@/lib/doses";
+import { daysLeft, timesOf } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { PillIcon } from "@/components/pill-visualizer";
 import { dangerButton, field, PageHeader, pageWidth, primaryButton, quietButton } from "@/components/caregiver/ui";
@@ -27,6 +27,12 @@ const FOOD_OPTIONS: { id: FoodInstruction; label: string }[] = [
   { id: "after_meal", label: "After meal" },
   { id: "anytime", label: "Any time" },
 ];
+
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+/** What "Add a time" suggests, in this order. */
+const USUAL_TIMES = ["08:00", "20:00", "14:00", "22:00"];
+const MAX_TIMES = 12;
 
 const choiceClass = (selected: boolean) =>
   cn(
@@ -48,23 +54,22 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
     addMedication,
     updateMedication,
     removeMedication,
-    updateRefillStatus,
   } = useSahay();
   const isEditing = !!medication;
   const localMeta = medication ? getLocalMedMeta(medication.id, medication.name) : null;
 
   const [name, setName] = useState(medication?.name || "");
   const [dosage, setDosage] = useState(medication?.dosage || "");
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(
-    medication?.timeOfDay || "morning",
-  );
+  const saved = medication ? planOf(medication) : null;
+  const [times, setTimes] = useState<string[]>(saved ? timesOf(saved) : ["08:00"]);
+  const [weekdays, setWeekdays] = useState<number[]>(saved?.weekdays?.length ? saved.weekdays : EVERY_DAY);
+  const [startDate, setStartDate] = useState(saved?.start_date || "");
+  const [endDate, setEndDate] = useState(saved?.end_date || "");
+  const [stock, setStock] = useState(saved?.stock != null ? String(saved.stock) : "");
+  const [perDose, setPerDose] = useState(String(saved?.per_dose ?? 1));
   const [notes, setNotes] = useState(medication?.notes || "");
   const [simpleExplanation, setSimpleExplanation] = useState(
     medication?.simpleExplanation || localMeta?.simpleExplanation || ""
-  );
-  const [time, setTime] = useState(medication?.time || "");
-  const [refillDaysLeft, setRefillDaysLeft] = useState<number | undefined>(
-    medication?.refillDaysLeft,
   );
   const [color, setColor] = useState<MedicationColor>(
     medication?.color || localMeta?.color || "yellow",
@@ -80,6 +85,27 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
     medication?.foodInstruction || localMeta?.foodInstruction,
   );
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const plan = {
+    ...saved,
+    times: [...new Set(times.filter(Boolean))].sort(),
+    weekdays: weekdays.length === 7 ? [] : [...weekdays].sort(),
+    start_date: startDate || null,
+    end_date: endDate || null,
+    stock: stock.trim() ? Number(stock) : null,
+    per_dose: Number(perDose),
+  };
+  const datesWrong = !!startDate && !!endDate && endDate < startDate;
+  const perDoseWrong = !(plan.per_dose > 0);
+  const canSave =
+    !!name.trim() &&
+    !!dosage.trim() &&
+    plan.times.length > 0 &&
+    weekdays.length > 0 &&
+    !datesWrong &&
+    !perDoseWrong &&
+    !(plan.stock !== null && !(plan.stock >= 0));
+  const supply = canSave ? daysLeft(plan) : null;
 
   /**
    * Resizes and compresses uploaded photos via HTML5 canvas
@@ -123,46 +149,25 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
     reader.readAsDataURL(file);
   };
 
-  /**
-   * Validates and persists the medication data.
-   * If in edit mode, updates the existing medication; otherwise, adds a new one.
-   * Also updates the refill status if a refill value is provided.
-   */
+  /** Saves the medicine and closes the form. */
   const handleSubmit = () => {
-    if (!name.trim() || !dosage.trim()) return;
-
-    if (isEditing && medication) {
-      updateMedication(medication.id, {
-        name: name.trim(),
-        dosage: dosage.trim(),
-        timeOfDay,
-        time: time || undefined,
-        notes: notes.trim() || undefined,
-        simpleExplanation: simpleExplanation.trim() || undefined,
-        refillDaysLeft,
-        color,
-        shape,
-        imageUrl: imageUrl || undefined,
-        foodInstruction,
-      });
-      if (refillDaysLeft !== undefined) {
-        updateRefillStatus(medication.id, refillDaysLeft);
-      }
-    } else {
-      addMedication({
-        name: name.trim(),
-        dosage: dosage.trim(),
-        timeOfDay,
-        time: time || undefined,
-        notes: notes.trim() || undefined,
-        simpleExplanation: simpleExplanation.trim() || undefined,
-        refillDaysLeft,
-        color,
-        shape,
-        imageUrl: imageUrl || undefined,
-        foodInstruction,
-      });
-    }
+    if (!canSave) return;
+    const values = {
+      name: name.trim(),
+      dosage: dosage.trim(),
+      timeOfDay: medication?.timeOfDay ?? ("morning" as const), // the server works it out from the times
+      time: plan.times[0],
+      plan,
+      notes: notes.trim() || undefined,
+      simpleExplanation: simpleExplanation.trim() || undefined,
+      refillDaysLeft: supply ?? undefined,
+      color,
+      shape,
+      imageUrl: imageUrl || undefined,
+      foodInstruction,
+    };
+    if (medication) updateMedication(medication.id, values);
+    else addMedication(values);
     onClose();
   };
 
@@ -174,13 +179,6 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
       removeMedication(medication.id);
       onClose();
     }
-  };
-
-  /** Mapping of time of day slugs to their corresponding Lucide icons. */
-  const timeIcons: Record<TimeOfDay, typeof Sun> = {
-    morning: Sun,
-    afternoon: Cloud,
-    evening: Moon,
   };
 
   return (
@@ -234,52 +232,102 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
               />
             </div>
 
-            {/* Time of day */}
+            {/* Times */}
             <div>
-              <p className="mb-2 font-medium">
-                When should it be taken?
+              <p className="mb-2 font-medium">When should it be taken?</p>
+              <div className="space-y-2">
+                {times.map((time, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTimes(times.map((t, at) => (at === i ? e.target.value : t)))}
+                      aria-label={`Time ${i + 1}`}
+                      className={cn(field, "w-40")}
+                    />
+                    {times.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setTimes(times.filter((_, at) => at !== i))}
+                        aria-label={`Remove time ${i + 1}`}
+                        className="rounded-lg p-3 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {times.length < MAX_TIMES && (
+                <button
+                  type="button"
+                  onClick={() => setTimes([...times, USUAL_TIMES.find((t) => !times.includes(t)) || ""])}
+                  className={cn(quietButton, "mt-3")}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add a time
+                </button>
+              )}
+              <p className="mt-2 text-sm text-muted-foreground">
+                {plan.times.length === 0 ? "Choose at least one time" : "The reminder rings at each time"}
               </p>
-              <div className="grid grid-cols-3 gap-3">
-                {(Object.keys(timeOfDayLabels) as TimeOfDay[]).map((time) => {
-                  const Icon = timeIcons[time];
-                  const isSelected = timeOfDay === time;
+            </div>
+
+            {/* Weekdays */}
+            <div>
+              <p className="mb-2 font-medium">On which days?</p>
+              <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                {WEEKDAYS.map((label, i) => {
+                  const day = i + 1;
+                  const chosen = weekdays.includes(day);
                   return (
                     <button
-                      key={time}
+                      key={day}
                       type="button"
-                      onClick={() => setTimeOfDay(time)}
-                      className={choiceClass(isSelected)}
-                      aria-pressed={isSelected}
+                      onClick={() => setWeekdays(chosen ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
+                      aria-pressed={chosen}
+                      aria-label={label}
+                      className={cn(choiceClass(chosen), "px-0")}
                     >
-                      <Icon className="h-5 w-5" />
-                      {timeOfDayLabels[time]}
+                      {label.slice(0, 3)}
                     </button>
                   );
                 })}
               </div>
+              {weekdays.length === 0 && <p className="mt-2 text-sm text-destructive">Choose at least one day</p>}
             </div>
 
-            {/* Specific Time (optional) */}
+            {/* First and last day */}
             <div>
-              <label
-                htmlFor="medTime"
-                className="mb-2 block font-medium"
-              >
-                Exact time{" "}
-                <span className="text-muted-foreground font-normal">
-                  (optional)
-                </span>
-              </label>
-              <input
-                id="medTime"
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className={field}
-              />
-              <p className="text-muted-foreground text-sm mt-2">
-                The reminder rings at this time
-              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="medStart" className="mb-2 block font-medium">
+                    First day <span className="font-normal text-muted-foreground">(optional)</span>
+                  </label>
+                  <input
+                    id="medStart"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="medEnd" className="mb-2 block font-medium">
+                    Last day <span className="font-normal text-muted-foreground">(optional)</span>
+                  </label>
+                  <input
+                    id="medEnd"
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className={field}
+                  />
+                </div>
+              </div>
+              {datesWrong && (
+                <p className="mt-2 text-sm text-destructive">The last day is before the first day</p>
+              )}
             </div>
 
             {/* Medicine Description & Instructions for Senior */}
@@ -443,33 +491,45 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
               </div>
             </div>
 
-            {/* Refill awareness (optional) */}
+            {/* Supply */}
             <div>
-              <label htmlFor="medRefill" className="mb-2 block font-medium">
-                Days of supply left{" "}
-                <span className="font-normal text-muted-foreground">(optional)</span>
-              </label>
-              <p className="text-muted-foreground text-sm mb-3">
-                You get a warning when this runs low
-              </p>
-              <div>
-                <input
-                  id="medRefill"
-                  type="number"
-                  min={0}
-                  max={90}
-                  value={refillDaysLeft ?? ""}
-                  onChange={(e) =>
-                    setRefillDaysLeft(
-                      e.target.value ? Number(e.target.value) : undefined,
-                    )
-                  }
-                  className={cn(field, "w-28")}
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="medStock" className="mb-2 block font-medium">
+                    Amount left <span className="font-normal text-muted-foreground">(optional)</span>
+                  </label>
+                  <input
+                    id="medStock"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={stock}
+                    onChange={(e) => setStock(e.target.value)}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="medPerDose" className="mb-2 block font-medium">
+                    Used per dose
+                  </label>
+                  <input
+                    id="medPerDose"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={perDose}
+                    onChange={(e) => setPerDose(e.target.value)}
+                    className={field}
+                  />
+                </div>
               </div>
-              {refillDaysLeft !== undefined && refillDaysLeft <= 7 && (
-                <p className="mt-2 text-warning text-sm">
-                  This is low enough to order a refill
+              {perDoseWrong ? (
+                <p className="mt-2 text-sm text-destructive">The amount per dose must be more than 0</p>
+              ) : (
+                <p className={cn("mt-2 text-sm", supply !== null && supply <= 7 ? "text-warning" : "text-muted-foreground")}>
+                  {supply === null
+                    ? "In tablets, ml or puffs. It goes down as doses are taken, and you get a warning when it runs low."
+                    : `Enough for ${supply} ${supply === 1 ? "day" : "days"}${supply <= 7 ? ". Time to order a refill." : ""}`}
                 </p>
               )}
             </div>
@@ -519,7 +579,7 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
         <div className={cn(pageWidth, "flex justify-end px-6 lg:px-8")}>
           <button
             onClick={handleSubmit}
-            disabled={!name.trim() || !dosage.trim()}
+            disabled={!canSave}
             className={cn(primaryButton, "h-12 w-full px-8 text-base lg:w-auto")}
           >
             <Check className="h-5 w-5" />
