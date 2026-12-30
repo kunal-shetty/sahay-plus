@@ -4,14 +4,15 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-1B6B5F.svg)](LICENSE)
 
 A medicine routine shared by one family. The care receiver sees one medicine at
-a time and confirms it by tapping or saying "I took it". Caregivers see the day
+a time and confirms it by tapping or saying "I took it", in English, Hindi or
+Marathi. Caregivers see the day
 update live, get told when a dose is late, and are alerted by SOS.
 
 Care receivers and caregivers both use the Android app. Caregivers can also use
 the web app; care receivers can't.
 
 The web app and API are Next.js, React, Tailwind CSS and Supabase. The Android
-app is native Java. Voice uses Groq.
+app is native Java. Voice and translation use Sarvam AI.
 
 ![The caregiver's home page: late medicines, today's doses and the morning check-in](docs/images/web-dashboard.png)
 
@@ -35,7 +36,7 @@ You need Node 22.12 or newer and a Supabase project.
 
 1. Copy `web/.env.example` to `web/.env` and add your keys: `NEXT_PUBLIC_SUPABASE_URL`,
    `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and
-   `GROQ_API_KEY` for voice. `NEXT_PUBLIC_DEMO_MODE=true` is optional and shows
+   `SARVAM_API_KEY` for voice, spoken reminders and translated messages (optional). `NEXT_PUBLIC_DEMO_MODE=true` is optional and shows
    the test alarm and simulated alert buttons in a production build.
 2. In the Supabase SQL editor run `database/full-reset.sql`.
    **It wipes all app data** (sign-in accounts are kept).
@@ -45,8 +46,8 @@ You need Node 22.12 or newer and a Supabase project.
    but notification pop-ups don't arrive.
 4. In `web/`, run `npm ci`, then `npm run dev`, and create accounts at `/login`.
 
-For a project that already has data, run `database/push.sql` and
-`database/schedules.sql` instead of step 2. They delete nothing. Run them before
+For a project that already has data, run `database/push.sql`,
+`database/schedules.sql` and `database/languages.sql` instead of step 2. They delete nothing. Run them before
 deploying, and `database/cron.sql` once the site is live.
 
 ### Demo data
