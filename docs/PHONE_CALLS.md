@@ -13,6 +13,12 @@ stop when someone ends the SOS or marks the dose. The voice says a fixed text in
 the person's language (`callText` in `web/lib/language.ts`). It names no medicine,
 because anyone may pick up, and never says that help is coming.
 
+**The number is not verified.** It has to be typed twice and then confirmed in large
+digits, and the server refuses two that differ. That catches a typing mistake, but
+nothing proves the phone belongs to the person: someone who confirms a wrong number
+makes Sahay+ ring a stranger. Real proof needs a code sent by SMS or read out in a
+call. Until then, check the number with each family.
+
 Until the steps below are done, calls stay off and the setting is hidden.
 
 ## What it costs
