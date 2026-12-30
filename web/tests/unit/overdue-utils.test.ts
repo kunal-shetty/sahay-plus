@@ -1,6 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
-  getScheduledMinutes,
   formatDelay,
   getOverdueMeds,
   computeHabitPatternInsights,
@@ -8,18 +7,25 @@ import {
 import { Medication, TimelineEvent } from '@/lib/types';
 
 describe('Overdue Utilities - Medication Timing & Grace Periods', () => {
-  it('calculates scheduled minutes from midnight correctly', () => {
+  it('counts lateness for each dose, not for each medicine', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-30T21:00:00+05:30') });
     const med: Medication = {
       id: 'm1',
-      name: 'Test Med',
-      dosage: '10mg',
+      name: 'Metformin',
+      dosage: '500mg',
       timeOfDay: 'morning',
-      time: '08:30',
       taken: false,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: '',
+      plan: { times: ['08:00', '14:00', '20:00'] },
+      doses: [
+        { date: '2026-12-30', time: '08:00', taken: true, skipped: false, taken_at: null },
+        { date: '2026-12-30', time: '14:00', taken: false, skipped: true, taken_at: null },
+        { date: '2026-12-30', time: '20:00', taken: false, skipped: false, taken_at: null },
+      ],
     };
-
-    expect(getScheduledMinutes(med)).toBe(8 * 60 + 30); // 510 minutes
+    const late = getOverdueMeds([med], 15);
+    expect(late.map((o) => [o.dose.time, o.delayMinutes])).toEqual([['20:00', 60]]);
+    vi.useRealTimers();
   });
 
   it('formats delay minutes into readable human strings', () => {
