@@ -24,12 +24,12 @@ public class HelpScreen extends Screen {
         String id = Json.str(sos, "id"), no = Outbox.refused(id);
         boolean counting = Help.counting(), on = !counting && !id.isEmpty() && no == null, waiting = on && Outbox.has(id);
         String title, text;
-        if (counting) { title = "Sending in " + Help.left(); text = "Your caregivers will be told you need help."; }
-        else if (c == null) { title = "Call for help"; text = "No caregiver is connected to this phone yet, so call someone below."; }
-        else if (no != null) { title = "It did not go out"; text = no + " Call someone below."; }
-        else if (waiting) { title = "Trying to send…"; text = "There may be no connection. It goes out as soon as there is. Call someone below now."; }
-        else if (on) { title = "Your caregivers have been told"; text = "Sent at " + Day.clock(Day.ms(Json.str(sos, "at"))) + ". Stay where you are if you can. You can also call."; }
-        else { title = "The alert is over"; text = "If you still need help, send it again or call."; }
+        if (counting) { title = Lang.s(R.string.sending_in, Help.left()); text = Lang.s(R.string.will_be_told); }
+        else if (c == null) { title = Lang.s(R.string.call_for_help); text = Lang.s(R.string.nobody_connected); }
+        else if (no != null) { title = Lang.s(R.string.not_sent); text = Lang.s(R.string.not_sent_call, no); }
+        else if (waiting) { title = Lang.s(R.string.trying); text = Lang.s(R.string.trying_about); }
+        else if (on) { title = Lang.s(R.string.told); text = Lang.s(R.string.told_about, Day.clock(Day.ms(Json.str(sos, "at")))); }
+        else { title = Lang.s(R.string.alert_over); text = Lang.s(R.string.alert_over_about); }
         this.<TextView>find(R.id.title).setText(title);
         this.<TextView>find(R.id.text).setText(text);
         Ui.show(find(R.id.cancel), counting);
