@@ -49,6 +49,12 @@ Roles & status.
 **The voice button says it is not configured, or messages are not translated.** Set
 `SARVAM_API_KEY`, and check that the Sarvam account has credits.
 
+**The scan button is missing.** Set `SARVAM_API_KEY`. Only the primary caregiver sees it.
+
+**Nobody is called.** Check that the person saved their own number, that the variables
+in [Backup phone calls](PHONE_CALLS.md) are set, and that this month's limit isn't
+used up. If calls are placed but don't arrive, look in Sarvam's Agent Analytics.
+
 ## Development
 
 **The build says a Supabase variable is missing.** Copy `web/.env.example` to
