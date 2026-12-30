@@ -115,7 +115,13 @@ export function Messages({ onClose }: { onClose: () => void }) {
                         {message.from === "caregiver" && message.senderName && (
                           <p className="text-sm font-semibold">{message.senderName}</p>
                         )}
-                        <p className="whitespace-pre-wrap break-words">{message.text}</p>
+                        <p className="whitespace-pre-wrap break-words">{message.translation || message.text}</p>
+                        {message.translation && (
+                          <details className="mt-1 text-sm">
+                            <summary className="cursor-pointer text-muted-foreground">Translated. See original</summary>
+                            <p className="mt-1 whitespace-pre-wrap break-words">{message.text}</p>
+                          </details>
+                        )}
                         <p
                           className={cn(
                             "mt-1 flex items-center gap-1 text-xs tabular-nums",
