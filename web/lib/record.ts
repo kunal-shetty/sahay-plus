@@ -14,7 +14,10 @@ import { randomUUID } from "crypto";
 import { supabase } from "./supabase";
 import { addDays, dayDoses, daysLeft, dosesOn, momentOf, nearestDose, WINDOW_MIN } from "./schedule";
 import { APP_TIME_ZONE, toLocalDateString } from "./utils";
-import { notify, others, refreshPhones } from "./push";
+import { checkAnswered, langOf, sosAnswered } from "./language";
+import { languages, notify, others, refreshPhones } from "./push";
+import { sarvamReady } from "./sarvam";
+import { translateMessage } from "./translate-message";
 import {
     actorTypeOf,
     circleCaregiverIds,
@@ -394,6 +397,15 @@ export async function recordWellness(
     return data;
 }
 
+/** A message in the languages the others read, when anyone chose a different one. */
+async function translateFor(who: CircleContext, readers: string[], text: string) {
+    if (!sarvamReady()) return {};
+    const chosen = [...new Set((await languages(readers)).values())];
+    if (chosen.every((lang) => lang === langOf(who.user.language))) return {};
+    const { data } = await supabase.from("medications").select("name").eq("care_relationship_id", who.relationship.id);
+    return translateMessage(text, chosen, (data || []).map((m) => m.name));
+}
+
 export async function sendMessage(
     who: CircleContext,
     body: { id?: unknown; text?: unknown; at?: unknown },
@@ -416,10 +428,16 @@ export async function sendMessage(
     if (error?.code === ALREADY_SAVED) return null;
     if (error) throw error;
 
-    await notify(await others(who.relationship, who.user.id), {
+    const readers = await others(who.relationship, who.user.id);
+    const translations = await translateFor(who, readers, text);
+    if (Object.keys(translations).length) {
+        logIfError("translation", await supabase.from("messages").update({ translations }).eq("id", data.id));
+    }
+    const note = (s: string) => ({ title: who.user.name, body: s.length > 200 ? `${s.slice(0, 199)}…` : s });
+    await notify(readers, {
         type: "message",
-        title: who.user.name,
-        body: text.length > 200 ? `${text.slice(0, 199)}…` : text,
+        ...note(text),
+        in: Object.fromEntries(Object.entries(translations).map(([lang, s]) => [lang, note(s)])),
     });
     return data;
 }
@@ -475,8 +493,9 @@ export async function resolveSos(who: CircleContext) {
     const self = who.access === "receiver";
     await notify(await others(who.relationship, who.user.id), {
         type: "message",
-        title: self ? `${who.user.name} is safe` : "Your alert was answered",
-        body: self ? "They ended the SOS on their phone." : `${who.user.name} has seen your SOS.`,
+        ...(self
+            ? { title: `${who.user.name} is safe`, body: "They ended the SOS on their phone." }
+            : { ...sosAnswered(who.user.name).en, in: sosAnswered(who.user.name) }),
     });
 }
 
@@ -522,8 +541,8 @@ export async function endCheck(who: CircleContext, checkId: unknown) {
     if (check.status === "escalating") {
         await notify(await others(who.relationship, who.user.id), {
             type: "message",
-            title: "All is well",
-            body: `${who.user.name} answered the safety check.`,
+            ...checkAnswered(who.user.name).en,
+            in: who.access === "receiver" ? undefined : checkAnswered(who.user.name),
         });
     }
 }
