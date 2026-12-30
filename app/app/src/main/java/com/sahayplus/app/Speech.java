@@ -53,7 +53,7 @@ final class Speech {
                 File f = file(id);
                 wanted.add(f.getName());
                 if (f.exists() || System.currentTimeMillis() < notBefore) continue;
-                try { save(f, Api.audio("/api/voice/reminder?medicine=" + Json.str(m, "id"))); }
+                try { save(f, Api.download("/api/voice/reminder?medicine=" + Json.str(m, "id"))); }
                 catch (Api.Failure e) {
                     notBefore = System.currentTimeMillis() + PAUSE;
                     Log.d("Speech", "No recording yet: " + e.getMessage());
