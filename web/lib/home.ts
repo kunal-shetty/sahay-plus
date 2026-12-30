@@ -8,7 +8,7 @@
 import { supabase } from "./supabase";
 import { listCircles, type CircleSummary } from "./circles";
 import { decodeMedicationNotes } from "./medication-meta";
-import { dueTime } from "./record";
+import { addDays, daysLeft, timesOf } from "./schedule";
 import { foodInstructionLabels } from "./types";
 import { toLocalDateString } from "./utils";
 
@@ -74,12 +74,11 @@ async function loadCircle(userId: string, c: CircleSummary, date: string) {
         ? rows(
               await supabase
                   .from("medication_logs")
-                  .select("medication_id, taken, taken_at")
-                  .eq("date", date)
+                  .select("medication_id, date, time, taken, taken_at")
+                  .gte("date", addDays(date, -1)) // last night's may still be open
                   .in("medication_id", active.map((m) => m.id)),
           )
         : [];
-    const logOf = new Map(logs.map((l) => [l.medication_id, l]));
     const medName = new Map(meds.map((m) => [m.id, m.name]));
 
     const peopleIds = [
@@ -96,23 +95,32 @@ async function loadCircle(userId: string, c: CircleSummary, date: string) {
         medicines: active
             .map((m) => {
                 const { cleanNotes, meta } = decodeMedicationNotes(m.notes || undefined);
-                const log = logOf.get(m.id);
                 return {
                     id: m.id,
                     name: m.name,
                     dosage: m.dosage || "",
-                    slot: m.time_of_day,
-                    time: dueTime(m),
+                    // The phone works out its own doses from these, so it can do so offline.
+                    times: timesOf(m),
+                    weekdays: m.weekdays || [],
+                    start: m.start_date || null,
+                    end: m.end_date || null,
+                    since: m.times_since || {},
                     food: meta.foodInstruction ? foodInstructionLabels[meta.foodInstruction] || "" : "",
                     about: m.simple_explanation || meta.simpleExplanation || cleanNotes || "",
-                    refill: m.refill_days_left,
+                    refill: daysLeft(m),
+                    stock: m.stock === null || m.stock === undefined ? null : Number(m.stock),
+                    per_dose: Number(m.per_dose ?? 1),
                     added: m.created_at,
-                    taken: log?.taken === true,
-                    taken_at: log?.taken ? log.taken_at : null,
-                    skipped: log?.taken === false,
                 };
             })
-            .sort((a, b) => a.time.localeCompare(b.time)),
+            .sort((a, b) => a.times[0].localeCompare(b.times[0])),
+        logs: logs.map((l) => ({
+            medicine: l.medication_id,
+            date: l.date,
+            time: l.time.slice(0, 5),
+            taken: l.taken === true,
+            taken_at: l.taken ? l.taken_at : null,
+        })),
         wellness: wellness[0]
             ? { level: wellness[0].level, note: wellness[0].note, at: wellness[0].created_at }
             : null,
