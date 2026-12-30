@@ -75,7 +75,7 @@ final class Api {
                 main.post(() -> ok.on(v));
             } catch (Exception e) {
                 if (!(e instanceof Failure)) Log.e("Api", "Unexpected", e);
-                Failure f = e instanceof Failure ? (Failure) e : new Failure(-1, "Something went wrong. Try again.");
+                Failure f = e instanceof Failure ? (Failure) e : new Failure(-1, Lang.s(R.string.went_wrong));
                 main.post(() -> err.on(f));
             }
         });
@@ -152,6 +152,7 @@ final class Api {
             if (e.status == 0 || e.status == 401) throw e;
             Log.w("Api", "Some things are still waiting: " + e.getMessage());
         }
+        if (path.equals(HOME)) Lang.tell();
         JSONObject o;
         int before, tries = 0;
         do { // something sent while the server was answering may be missing from its answer
@@ -166,9 +167,10 @@ final class Api {
                 else if (path.equals(messages(Json.str(op, "circle")))) Offline.messages(fresh, op, me());
             }
             keep(path, fresh);
-            if (path.equals(HOME)) Alarms.update(app, true);
+            if (path.equals(HOME)) { Lang.adopt(Json.str(Json.obj(fresh, "user"), "language")); Alarms.update(app, true); }
             onChange.run();
         });
+        if (path.equals(HOME)) Speech.keep(fresh);
         return fresh;
     }
     private static File file(String path) { return new File(shelf, path.replaceAll("[^\\w-]+", "_") + ".json"); }
@@ -205,6 +207,7 @@ final class Api {
         prefs.edit().clear().apply();
         Outbox.clear();
         memory.clear();
+        Lang.refresh();
         Alarms.clear(app);
         Notes.clear(app);
         disk.execute(() -> {
@@ -214,20 +217,20 @@ final class Api {
     }
     private static void session(JSONObject s) throws Failure {
         String access = Json.str(s, "access_token"), refresh = Json.str(s, "refresh_token");
-        if (access.isEmpty()) throw new Failure(-1, "That server didn't answer like Sahay+ does.");
+        if (access.isEmpty()) throw new Failure(-1, Lang.s(R.string.not_sahay));
         prefs.edit().putString("access", access).putString("refresh", refresh).apply();
     }
     /** Swaps an expired token for a new one. Only one thread does it; the rest reuse the result. */
     private static void renew(String used) throws Failure {
         synchronized (refreshing) {
             String now = prefs.getString("access", "");
-            if (now.isEmpty()) throw new Failure(401, "Please sign in.");
+            if (now.isEmpty()) throw new Failure(401, Lang.s(R.string.please_sign_in));
             if (!now.equals(used)) return;
             int at = visit;
             try {
                 JSONObject s = parse(raw("POST", "/api/auth/session", "application/json",
                         utf8(Json.of("action", "refresh", "refresh_token", prefs.getString("refresh", ""))), null));
-                if (at != visit) throw new Failure(401, "Please sign in.");
+                if (at != visit) throw new Failure(401, Lang.s(R.string.please_sign_in));
                 session(s);
             } catch (Failure e) {
                 // Being offline isn't a reason to sign out. When it does happen, say so: the alarms stop too.
@@ -264,12 +267,15 @@ final class Api {
             out.write(("--" + edge + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + f.getName() + "\"\r\nContent-Type: " + mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
             out.write(Json.bytes(in));
             out.write(("\r\n--" + edge + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) { throw new Failure(-1, "Couldn't read the recording. Try again."); }
+        } catch (IOException e) { throw new Failure(-1, Lang.s(R.string.bad_recording)); }
         return parse(bytes("POST", path, "multipart/form-data; boundary=" + edge, out.toByteArray()));
     }
+    /** A recording made by the server. */
+    static byte[] audio(String path) throws Failure { return bytes("GET", path, null, null); }
+    static File shelf() { return shelf; }
     private static JSONObject parse(byte[] b) throws Failure {
         try { return new JSONObject(new String(b, StandardCharsets.UTF_8)); }
-        catch (JSONException e) { throw new Failure(-1, "That server didn't answer like Sahay+ does."); }
+        catch (JSONException e) { throw new Failure(-1, Lang.s(R.string.not_sahay)); }
     }
     private static byte[] raw(String method, String path, String type, byte[] body, String token) throws Failure {
         HttpURLConnection c = null;
@@ -292,10 +298,10 @@ final class Api {
             String message = "";
             try (InputStream in = c.getErrorStream()) { if (in != null) message = new JSONObject(new String(Json.bytes(in), StandardCharsets.UTF_8)).optString("error"); }
             catch (JSONException ignored) { /* not ours, use the default */ }
-            throw new Failure(status, message.isEmpty() ? "Something went wrong. Try again." : message);
+            throw new Failure(status, message.isEmpty() ? Lang.s(R.string.went_wrong) : Lang.problem(status, message, path));
         } catch (IOException e) {
             Log.w("Api", method + " failed: " + e);
-            throw new Failure(0, "Can't reach Sahay+. Check your connection and try again.");
+            throw new Failure(0, Lang.s(R.string.cannot_reach));
         } finally { if (c != null) c.disconnect(); }
     }
 
