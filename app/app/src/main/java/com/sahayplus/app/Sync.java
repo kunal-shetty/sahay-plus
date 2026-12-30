@@ -40,6 +40,7 @@ public class Sync extends Worker {
             Outbox.flush();
             Api.fetch(Api.HOME);
             Notes.poll(getApplicationContext());
+            Update.check(getApplicationContext());
             return Result.success();
         } catch (Api.Failure e) {
             return e.status == 401 ? Result.success() : Result.retry();
