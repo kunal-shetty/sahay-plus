@@ -54,7 +54,7 @@ describe('late doses, checked by the server', () => {
   it('says nothing about a dose that is taken, skipped, removed, or hours old', async () => {
     at('08:20');
     for (const taken of [true, false]) {
-      db.medication_logs = [{ id: id(90), medication_id: PILL, date: '2026-12-24', taken }];
+      db.medication_logs = [{ id: id(90), medication_id: PILL, date: '2026-12-24', time: '08:00:00', taken }];
       expect((await run()).late).toBe(0);
     }
     db.medication_logs = [];
