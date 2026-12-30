@@ -128,6 +128,9 @@ public class MoreScreen extends Screen {
         ViewGroup list = find(R.id.account);
         list.removeAllViews();
         android.content.Context c = requireContext();
+        String number = Json.str(Json.obj(Api.home(), "user"), "phone");
+        if (!number.isEmpty() || Api.home() != null && Api.home().optBoolean("calls"))
+            Ui.row(list, R.drawable.ic_phone, number.isEmpty() ? Ui.Tint.LILAC : Ui.Tint.MINT, Lang.s(R.string.calls), number.isEmpty() ? Lang.s(R.string.off) : number, Lang.s(number.isEmpty() ? R.string.turn_on : R.string.change), () -> calls(number));
         Ui.row(list, R.drawable.ic_share, Ui.Tint.SKY, Lang.s(R.string.data), Lang.s(R.string.data_about), Lang.s(R.string.data_save), () -> {
             try { place.launch("sahay-data.json"); } catch (android.content.ActivityNotFoundException e) { Ui.toast(c, Lang.s(R.string.data_failed)); }
         });
@@ -141,6 +144,21 @@ public class MoreScreen extends Screen {
                         else Api.delete(password, e -> { if (!gone()) Ui.toast(c, e.getMessage()); });
                     }).show();
         });
+    }
+    /** Their own number for backup calls. Without one, nobody calls them. */
+    private void calls(String number) {
+        android.content.Context c = requireContext();
+        View v = LayoutInflater.from(c).inflate(R.layout.ask_phone, null);
+        TextView field = v.findViewById(R.id.phone);
+        field.setText(number);
+        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(c).setTitle(R.string.calls).setMessage(Api.receiver() ? R.string.calls_receiver : R.string.calls_giver).setView(v)
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.calls_save, (d, w) -> {
+                    String typed = field.getText().toString().replaceAll("[\\s()-]", "");
+                    if (typed.matches("(\\+91|91|0)?[6-9]\\d{9}")) change("PATCH", "/api/auth/me", Json.of("phone", typed));
+                    else Ui.toast(c, Lang.s(R.string.calls_wrong));
+                });
+        if (!number.isEmpty()) b.setNeutralButton(R.string.turn_off, (d, w) -> change("PATCH", "/api/auth/me", Json.of("phone", "")));
+        b.show();
     }
     /** Where to put the file, once they have chosen. */
     private void save(Uri to) {
