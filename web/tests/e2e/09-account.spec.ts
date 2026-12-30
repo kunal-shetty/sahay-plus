@@ -102,8 +102,8 @@ test('a number for backup calls can be saved and taken back', async ({ page }) =
   let phone: string | null = null;
   await page.route(/\/api\/auth\/me/, async (route) => {
     if (route.request().method() === 'PATCH') {
-      const typed = route.request().postDataJSON().phone;
-      if (typed === '123') return route.fulfill(json({ error: 'Please enter an Indian mobile number with ten digits.' }, 400));
+      const { phone: typed, phone_again } = route.request().postDataJSON();
+      if (typed) expect(phone_again.replace(/\D/g, '').slice(-10)).toBe(typed.slice(-10));
       phone = typed || null;
     }
     await route.fulfill(json({ ...me, user: { ...me.user, phone }, calls: true }));
@@ -111,11 +111,24 @@ test('a number for backup calls can be saved and taken back', async ({ page }) =
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Settings' }).first().click();
   const field = page.getByLabel('Phone calls for SOS');
+  const again = page.getByLabel('The same number again');
   await field.fill('123');
-  await field.press('Enter');
+  await again.fill('123');
+  await again.press('Enter');
   await expect(page.getByText('Please enter an Indian mobile number')).toBeVisible();
   await field.fill('+918888888888');
-  await field.press('Enter');
+  await again.fill('8888888889');
+  await again.press('Enter');
+  await expect(page.getByText('The two numbers are not the same')).toBeVisible();
+  await again.fill('88888 88888');
+  await again.press('Enter');
+  // Nothing is saved before they have seen the whole number once more
+  await expect(page.getByText('+91 88888 88888')).toBeVisible();
+  expect(phone).toBeNull();
+  await page.getByRole('button', { name: 'Go back' }).last().click();
+  expect(phone).toBeNull();
+  await again.press('Enter');
+  await page.getByRole('button', { name: 'Yes, it is mine' }).click();
   await page.getByRole('button', { name: 'Stop calls' }).click();
   await expect(page.getByRole('button', { name: 'Stop calls' })).toHaveCount(0);
   await expect(field).toHaveValue('');
