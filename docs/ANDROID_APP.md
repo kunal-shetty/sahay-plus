@@ -34,6 +34,9 @@ All classes are in `app/app/src/main/java/com/sahayplus/app/`.
 | `Help` | SOS: a 10 second countdown, then location if allowed |
 | `Jolts`, `Check` | Notices a possible fall and asks "Are you okay?" |
 | `Voice` | Records up to 8 seconds of "I took it" |
+| `ConsentScreen` | What Sahay+ keeps, before anything else opens |
+| `Health`, `HealthScreen` | The phone check: what could stop an alarm, and the setting that fixes it |
+| `Update` | Notices a newer version on the website |
 | `Lang` | The chosen language, on the phone and in the account |
 | `Speech` | Says the reminder on the alarm screen |
 
@@ -63,12 +66,28 @@ always rings first. It pauses only while the alarm screen is speaking, then ring
 The 15 minutes must match `MISSED_AFTER_MIN` in `web/lib/record.ts`, and the rules
 for planned doses must match `web/lib/schedule.ts`.
 
+## Phone check
+
+`Health` looks at notifications and their sound, exact alarms, the lock screen,
+alarm volume, total silence, battery saving, pausing of unused apps and the clock.
+The first screen warns only about what stops an alarm for certain. Xiaomi, Oppo,
+Realme, OnePlus, Vivo, Huawei and Samsung have settings of their own that an app
+can't read, so there the check offers to open them. The test alarm takes the same
+way as a medicine: the system's alarm, the sound and the lock screen.
+
+## Updates
+
+There is no store, so the app reads `/app.json` from the website twice a day and
+compares `code` with its own `versionCode`. See
+[Android release](DEPLOYMENT.md#android-release).
+
 ## Permissions
 
 | Permission | Why |
 | --- | --- |
 | Notifications | Reminders and alerts |
 | Exact alarms, full screen, vibrate | Ring on time over the lock screen |
+| Ignore battery optimisation | Alerts while the app is closed; asked in the phone check |
 | Run at start-up | Set the alarms again after a restart |
 | Microphone | Saying "I took it"; optional |
 | Location | Sent with an SOS; optional |
