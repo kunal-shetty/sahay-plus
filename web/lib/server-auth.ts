@@ -19,6 +19,7 @@
  */
 
 import { NextResponse } from "next/server";
+import type { Lang } from "./language";
 import { supabase } from "./supabase";
 
 /** An error that maps straight to an HTTP response. */
@@ -40,6 +41,7 @@ export interface AppUser {
     nickname: string | null;
     role: UserRole | null;
     care_code: string | null;
+    language: Lang;
 }
 
 /** How the caller relates to a care circle. */
@@ -85,7 +87,7 @@ export async function requireUser(req: Request): Promise<AppUser> {
 
     const { data: profile } = await supabase
         .from("users")
-        .select("id, email, name, nickname, role, care_code")
+        .select("id, email, name, nickname, role, care_code, language")
         .eq("id", userId)
         .maybeSingle();
 
