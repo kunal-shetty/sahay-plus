@@ -3,10 +3,9 @@
 import { useSahay } from "@/lib/sahay-context";
 import {
   calculateConfidence,
-  formatTime12h,
   getConfidenceMessage,
-  timeOfDayLabels,
 } from "@/lib/types";
+import { allDoses, whenText } from "@/lib/doses";
 import { getLocalMedMeta } from "@/lib/medication-meta";
 import { page, PageHeader } from "@/components/caregiver/ui";
 import { PillIcon } from "@/components/pill-visualizer";
@@ -19,6 +18,7 @@ import { computeHabitPatternInsights } from "@/lib/overdue-utils";
 export default function AnalyticsPage() {
   const { data, getWeeklyAdherence, getMedicationStats } = useSahay();
 
+  const doses = allDoses(data.medications);
   const weeklyData = getWeeklyAdherence();
   const confidence = calculateConfidence(data.timeline, data.dayClosures);
   const confidenceMessage = getConfidenceMessage(confidence);
@@ -127,7 +127,7 @@ export default function AnalyticsPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2 p-6 pb-4">
           <h2 className="text-lg font-semibold">By medicine</h2>
           <p className="text-sm text-muted-foreground">
-            {data.medications.filter((m) => m.taken).length} of {data.medications.length} taken today
+            {doses.filter((d) => d.dose.taken).length} of {doses.length} taken today
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -163,7 +163,7 @@ export default function AnalyticsPage() {
                       </div>
                     </td>
                     <td className="px-3 py-3">
-                      {med.time ? formatTime12h(med.time) : timeOfDayLabels[med.timeOfDay]}
+                      {whenText(med)}
                     </td>
                     <td className="px-3 py-3 text-right font-semibold">{data.dayClosures.length > 0 ? `${stats.adherenceRate ?? 0}%` : "–"}</td>
                     <td className="px-3 py-3 text-right">
