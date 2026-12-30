@@ -200,6 +200,8 @@ final class Api {
             catch (Failure e) { Log.d("Api", "The server wasn't told about signing out: " + e.getMessage()); }
         });
     }
+    /** Deletes the account on the server first, then everything on this phone. */
+    static void delete(String password, Err err) { send("DELETE", "/api/auth/me", Json.of("password", password), o -> signOut(), err); }
     static void signOut() { logout(); onLoggedOut.run(); }
     /** Removes everything about this person from the phone. */
     private static void forget() {
@@ -270,8 +272,8 @@ final class Api {
         } catch (IOException e) { throw new Failure(-1, Lang.s(R.string.bad_recording)); }
         return parse(bytes("POST", path, "multipart/form-data; boundary=" + edge, out.toByteArray()));
     }
-    /** A recording made by the server. */
-    static byte[] audio(String path) throws Failure { return bytes("GET", path, null, null); }
+    /** A file from the server. */
+    static byte[] download(String path) throws Failure { return bytes("GET", path, null, null); }
     static File shelf() { return shelf; }
     private static JSONObject parse(byte[] b) throws Failure {
         try { return new JSONObject(new String(b, StandardCharsets.UTF_8)); }
