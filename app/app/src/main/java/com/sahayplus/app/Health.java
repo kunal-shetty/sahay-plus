@@ -81,7 +81,8 @@ final class Health {
                     "com.oneplus.security/com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity");
             case "vivo": case "iqoo": return pages(
                     "com.vivo.permissionmanager/com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
-                    "com.iqoo.secure/com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity");
+                    "com.iqoo.secure/com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity",
+                    BATTERY); // Funtouch OS 13 keeps its auto-start list to itself, so say what to tap: R.string.health_vivo
             case "huawei": case "honor": return pages(
                     "com.huawei.systemmanager/com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                     "com.huawei.systemmanager/com.huawei.systemmanager.optimize.process.ProtectActivity");
@@ -89,9 +90,11 @@ final class Health {
             default: return null;
         }
     }
+    private static final String BATTERY = Intent.ACTION_POWER_USAGE_SUMMARY;
+    static boolean vivo() { return Build.MANUFACTURER.equalsIgnoreCase("vivo") || Build.MANUFACTURER.equalsIgnoreCase("iqoo"); }
     private static Intent[] pages(String... names) {
         Intent[] all = new Intent[names.length];
-        for (int i = 0; i < names.length; i++) all[i] = new Intent().setComponent(ComponentName.unflattenFromString(names[i]));
+        for (int i = 0; i < names.length; i++) all[i] = names[i].contains("/") ? new Intent().setComponent(ComponentName.unflattenFromString(names[i])) : new Intent(names[i]);
         return all;
     }
     /** Opens the first page this phone has. */
