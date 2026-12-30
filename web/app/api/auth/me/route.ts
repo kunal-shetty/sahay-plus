@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteAccount } from "@/lib/account";
 import { visitorAuth } from "@/lib/auth-server";
-import { callsReady, readPhone } from "@/lib/calls";
+import { callsReady, readOwnPhone } from "@/lib/calls";
 import { listCircles } from "@/lib/circles";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { isLang } from "@/lib/language";
@@ -24,13 +24,14 @@ export async function GET(req: NextRequest) {
 
 /**
  * PATCH /api/auth/me — the language this person reads and hears, what they
- * agreed to, and the number for backup calls: { language?, consent?, phone? }
- * (consent is the version shown, lib/consent.ts; an empty phone means no calls).
+ * agreed to, and the number for backup calls: { language?, consent?, phone?, phone_again? }
+ * (consent is the version shown, lib/consent.ts; the number comes twice, and an
+ * empty one means no calls).
  */
 export async function PATCH(req: NextRequest) {
     try {
         const user = await requireUser(req);
-        const { language, consent, phone } = await req.json().catch(() => ({}));
+        const { language, consent, phone, phone_again } = await req.json().catch(() => ({}));
         const change: Record<string, unknown> = {};
         if (language !== undefined) {
             if (!isLang(language)) throw new HttpError(400, "Please choose English, Hindi or Marathi.");
@@ -41,7 +42,7 @@ export async function PATCH(req: NextRequest) {
             change.consent_version = consent;
             change.consent_at = new Date().toISOString();
         }
-        if (phone !== undefined) change.phone = phone === null || phone === "" ? null : readPhone(phone);
+        if (phone !== undefined) change.phone = phone === null || phone === "" ? null : readOwnPhone(phone, phone_again);
         if (Object.keys(change).length === 0) throw new HttpError(400, "Nothing to change.");
         const { error } = await supabase.from("users").update(change).eq("id", user.id);
         if (error) throw error;
