@@ -14,7 +14,8 @@ Android app. **Caregivers** look after them from the Android app or the website.
    Location is optional and is only used with an SOS.
 3. The main caregiver creates an account and enters the care code. The first
    person to do so becomes the **primary caregiver**.
-4. The primary caregiver adds the medicines and their times.
+4. The primary caregiver adds the medicines: one or more times a day, on which
+   days, from when until when, and how much is left.
 5. Other caregivers enter the same code. The primary caregiver approves them
    under **Roles & status** on the website, or under **More** in the app.
 
@@ -47,6 +48,11 @@ On the website:
 | Approve people, mark yourself away, hand over care | Roles & status |
 
 If you care for more than one person, switch between them at the top of Home.
+
+## Running low
+
+Enter how much is left and how much one dose uses. The amount goes down with
+every dose taken, and caregivers are told when 3 days or less remain.
 
 ## When someone is late
 
