@@ -21,6 +21,8 @@ It is for caregivers. A care receiver who signs in is sent to `/get-app`.
 | `lib/doses.ts` | The doses on screen |
 | `lib/server-auth.ts` | Who is calling, and what they may do |
 | `lib/record.ts` | Records doses, check-ins, messages, SOS and safety checks |
+| `lib/language.ts` | The languages, and what the server says in each |
+| `lib/sarvam.ts` | Speech and translation |
 | `lib/push.ts` | Creates and sends notifications |
 | `public/sw.js` | Shows notifications when no tab is open |
 
