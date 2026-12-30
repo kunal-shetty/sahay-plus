@@ -8,6 +8,7 @@ import {
   describeEvent,
 } from "@/lib/types";
 import {
+  Camera,
   Sun,
   Sunset,
   Cloud,
@@ -24,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
 import { allDoses, slotLabels, whenText } from "@/lib/doses";
 import { getOverdueMeds, type OverdueMedInfo } from "@/lib/overdue-utils";
 import { slotOf, type Slot } from "@/lib/schedule";
@@ -35,6 +37,7 @@ import {
 } from "@/lib/audio-chime";
 
 import { MedicationForm } from "@/components/caregiver/medication-form";
+import { PrescriptionScan } from "@/components/caregiver/prescription-scan";
 import { SettingsPanel } from "@/components/caregiver/settings-panel";
 import { ReceiverSwitcher } from "@/components/caregiver/receiver-switcher";
 import { PendingRequestsBanner } from "@/components/caregiver/care-team";
@@ -64,6 +67,11 @@ export default function DashboardPage() {
   const router = useRouter();
   const isAllowed = useRoleGuard();
   const [showAddForm, setShowAddForm] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [canScan, setCanScan] = useState(false);
+  useEffect(() => {
+    if (canManage) api.medications.canScan().then((r) => setCanScan(r.ready === true), () => {});
+  }, [canManage]);
   const [editingMed, setEditingMed] = useState<Medication | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -233,6 +241,14 @@ export default function DashboardPage() {
     );
   }
 
+  if (scanning) {
+    return (
+      <CaregiverLayout>
+        <PrescriptionScan onClose={() => setScanning(false)} />
+      </CaregiverLayout>
+    );
+  }
+
   if (showAddForm || editingMed) {
     return (
       <CaregiverLayout>
@@ -282,6 +298,13 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {canManage && canScan && (
+              <button onClick={() => setScanning(true)} aria-label="Scan a prescription" className={quietButton}>
+                <Camera className="h-4 w-4" />
+                <span className="hidden sm:inline">Scan prescription</span>
+                <span className="sm:hidden">Scan</span>
+              </button>
+            )}
             {canManage && (
               <button onClick={() => setShowAddForm(true)} className={primaryButton}>
                 <Plus className="h-4 w-4" />
