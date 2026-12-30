@@ -223,6 +223,7 @@
     <string name="health_clock_off">Off. If the clock is wrong, alarms ring at the wrong time.</string>
     <string name="health_maker">Auto-start</string>
     <string name="health_maker_about">This phone\'s maker can stop apps, and we can\'t check it. Allow Sahay+ to start by itself and run in the background.</string>
+    <string name="health_vivo">On the next page, open \"Background power consumption management\" and let Sahay+ run. If your phone\'s settings also have \"Autostart\", turn it on for Sahay+.</string>
     <string name="health_test_title">Test alarm</string>
     <string name="health_test">Ring a test alarm</string>
     <string name="health_test_about">Not tested on this phone yet.</string>
