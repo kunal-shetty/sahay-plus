@@ -13,6 +13,7 @@ public class SignScreen extends Screen {
     @Override boolean corners() { return true; }
     @Override void ready() {
         tap(R.id.go, this::send);
+        tap(R.id.forgot, this::forgot);
         tap(R.id.swap, () -> { fresh = !fresh; look(); });
         MaterialButtonToggleGroup role = find(R.id.role);
         role.addOnButtonCheckedListener((g, id, on) -> look());
@@ -22,6 +23,7 @@ public class SignScreen extends Screen {
     }
     private void look() {
         Ui.show(find(R.id.fresh), fresh);
+        Ui.show(find(R.id.forgot), !fresh);
         this.<TextView>find(R.id.title).setText(fresh ? R.string.create_your_account : R.string.welcome_back);
         this.<TextView>find(R.id.go).setText(fresh ? R.string.create_account : R.string.sign_in);
         this.<TextView>find(R.id.swap).setText(fresh ? R.string.have_account : R.string.create_an_account);
@@ -29,6 +31,15 @@ public class SignScreen extends Screen {
     }
     private boolean receiver() { return this.<MaterialButtonToggleGroup>find(R.id.role).getCheckedButtonId() == R.id.isReceiver; }
     private String value(int id) { return this.<TextView>find(id).getText().toString(); }
+    /** Emails a link that opens the website, where they choose a new password. */
+    private void forgot() {
+        String email = value(R.id.email).trim();
+        Ui.text(find(R.id.error), email.contains("@") ? "" : Lang.s(R.string.need_email));
+        if (!email.contains("@")) return;
+        View b = find(R.id.forgot);
+        b.setEnabled(false);
+        Api.send("POST", "/api/auth/password", Json.of("email", email), live(o -> { b.setEnabled(true); Ui.toast(requireContext(), Lang.s(R.string.forgot_sent)); }), oops(b));
+    }
     private void send() {
         String email = value(R.id.email).trim(), password = value(R.id.password), name = value(R.id.name).trim();
         String wrong = fresh && name.isEmpty() ? Lang.s(R.string.need_name) : !email.contains("@") ? Lang.s(R.string.need_email)
