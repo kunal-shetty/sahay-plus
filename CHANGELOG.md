@@ -5,6 +5,9 @@ The most important changes, newest first.
 ## Unreleased
 
 ### Added
+- The server checks for late doses every minute, so caregivers are told even when
+  every phone is off.
+- `/api/health`, and a check that the live app answers after each deploy.
 - Desktop layouts for every web page: two columns where there is room, one page
   width throughout, a grouped menu, and a picture beside the sign-in form.
 - Guides in `docs/`, a license, and contribution and security notes.
