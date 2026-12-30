@@ -1,7 +1,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/corners">
     <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
         <LinearLayout style="@style/Page" android:gravity="center">
-            <ImageView android:layout_width="190dp" android:layout_height="190dp" android:importantForAccessibility="no" android:src="@drawable/art_medicine" />
+            <ImageView android:id="@+id/art" android:layout_width="190dp" android:layout_height="190dp" android:importantForAccessibility="no" android:src="@drawable/art_medicine" />
             <TextView android:id="@+id/time" style="@style/T.H1" android:gravity="center" android:textColor="@color/main" android:layout_marginTop="12dp" />
             <TextView android:id="@+id/label" style="@style/T.Mute" android:text="@string/medicine_time" android:gravity="center" android:textSize="19sp" />
             <TextView android:id="@+id/name" style="@style/T.Big" android:gravity="center" android:layout_marginTop="14dp" />
