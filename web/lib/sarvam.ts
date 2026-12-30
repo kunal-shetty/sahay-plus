@@ -21,23 +21,24 @@ export const sarvamReady = () => !!process.env.SARVAM_API_KEY;
 /** Changes when a reminder would sound different, so phones fetch it again. */
 export const voiceId = (lang: Lang) => `${VOICE_MODEL}/${VOICES[lang]}`;
 
-async function call(path: string, body: FormData | object, timeoutMs: number): Promise<Response> {
+/** @param body - Null to only ask for something. */
+async function call(path: string, body: FormData | object | null, timeoutMs: number): Promise<Response> {
     const key = process.env.SARVAM_API_KEY;
-    if (!key) throw new HttpError(503, "Voice is not set up yet: SARVAM_API_KEY is missing.");
+    if (!key) throw new HttpError(503, "This is not set up yet: SARVAM_API_KEY is missing.");
     const form = body instanceof FormData;
     let response: Response;
     try {
         response = await fetch(URL_BASE + path, {
-            method: "POST",
-            headers: { "api-subscription-key": key, ...(form ? {} : { "Content-Type": "application/json" }) },
-            body: form ? body : JSON.stringify(body),
+            method: body ? "POST" : "GET",
+            headers: { "api-subscription-key": key, ...(form || !body ? {} : { "Content-Type": "application/json" }) },
+            body: form ? body : body ? JSON.stringify(body) : undefined,
             signal: AbortSignal.timeout(timeoutMs),
         });
     } catch {
         throw new HttpError(504, "That took too long. Please try again.");
     }
     if (!response.ok) {
-        console.error("[sarvam]", path, "answered", response.status);
+        console.error("[sarvam]", path.replace(/job\/[^/]{12,}/, "job/…"), "answered", response.status);
         throw new HttpError(502, "That didn't work. Please try again.");
     }
     return response;
@@ -118,4 +119,33 @@ export async function answer(system: string, user: string, name: string, schema:
     } catch {
         return {};
     }
+}
+
+const SCAN_LIMIT_MS = 50_000;
+const SCAN_EVERY_MS = 2_000;
+
+/**
+ * Copies the fields of `schema` out of a photo.  Unlike voice and translation,
+ * Sarvam keeps the photo and the answer for a while (docs/PRIVACY.md).
+ * @returns the values, and the same shape again with a confidence for each.
+ */
+export async function readDocument(photo: File, schema: object, rules: string): Promise<{ result: any; annotations: any }> {
+    const until = Date.now() + SCAN_LIMIT_MS;
+    const form = new FormData();
+    form.append("file", photo, photo.type === "image/png" ? "page.png" : "page.jpg");
+    form.append("schema", JSON.stringify(schema));
+    form.append("instructions", rules);
+    form.append("language", "en-IN"); // doctors write medicines in English
+    const { job_id } = await (await call("/doc-ai/v1/job/extract", form, 20_000)).json();
+    const job = `/doc-ai/v1/job/${encodeURIComponent(String(job_id))}`;
+    for (;;) {
+        const { status } = await (await call(`${job}/status`, null, 10_000)).json();
+        if (status === "completed" || status === "partially_completed") break;
+        if (status === "failed" || status === "rejected") {
+            throw new HttpError(422, "That photo couldn't be read. Try again in good light, with the whole page in the picture.");
+        }
+        if (Date.now() + SCAN_EVERY_MS > until) throw new HttpError(504, "That took too long. Please try again.");
+        await new Promise((done) => setTimeout(done, SCAN_EVERY_MS));
+    }
+    return (await call(`${job}/results`, null, 10_000)).json();
 }
