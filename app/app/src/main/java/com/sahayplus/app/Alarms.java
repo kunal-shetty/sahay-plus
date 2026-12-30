@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class Alarms extends BroadcastReceiver {
     private static final String WAKE = "com.sahayplus.app.WAKE", TAKEN = "com.sahayplus.app.TAKEN", SNOOZE = "com.sahayplus.app.SNOOZE";
     static final String CHECK = "com.sahayplus.app.CHECK";
+    private static final String TEST = "com.sahayplus.app.TEST", TESTED = "tested";
+    static final int TEST_SECONDS = 10;
     private static final String STATE = "alarms";
 
     /** Shows or stops what's due, reports what's late, and sets the next alarm. `fresh` means today just came from the server. */
@@ -115,6 +117,19 @@ public class Alarms extends BroadcastReceiver {
         else if (exact(c)) a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, over);
         else a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, over);
     }
+    /** Rings soon, the same way a medicine does: the system's alarm, the sound and the lock screen. */
+    static void test(Context c) {
+        long at = System.currentTimeMillis() + TEST_SECONDS * 1000L;
+        AlarmManager a = c.getSystemService(AlarmManager.class);
+        if (exact(c)) a.setAlarmClock(new AlarmManager.AlarmClockInfo(at, Notes.open(c, "home")), intent(c, TEST));
+        else a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(c, TEST));
+    }
+    /** The person heard the test. About this phone, so it stays after signing out. */
+    static void heard(Context c) {
+        Notes.endTest(c);
+        c.getSharedPreferences("phone", Context.MODE_PRIVATE).edit().putLong(TESTED, System.currentTimeMillis()).apply();
+    }
+    static long tested() { return Api.app().getSharedPreferences("phone", Context.MODE_PRIVATE).getLong(TESTED, 0); }
     static void clear(Context c) { set(c, 0, false); setCheck(c, 0); }
 
     @Override public void onReceive(Context c, Intent i) {
@@ -126,6 +141,7 @@ public class Alarms extends BroadcastReceiver {
                 break;
             case SNOOZE: if (dose != null) snooze(c, dose); else update(c, false); break;
             case CHECK: Check.over(c); break;
+            case TEST: Notes.test(c, Api.receiver()); break;
             default: Check.restore(c); update(c, false); // also after a restart, an update or a new time, which lose or move alarms
         }
         // Whatever is waiting goes out, and today is read again, without holding the system up
