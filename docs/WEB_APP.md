@@ -25,7 +25,9 @@ It is for caregivers. A care receiver who signs in is sent to `/get-app`.
 | `public/app.json` | The newest Android version, for the download page and the app |
 | `lib/record.ts` | Records doses, check-ins, messages, SOS and safety checks |
 | `lib/language.ts` | The languages, and what the server says in each |
-| `lib/sarvam.ts` | Speech and translation |
+| `lib/sarvam.ts` | Speech, translation and reading photos |
+| `lib/prescription.ts` | Turns a prescription into drafts, with fixed rules |
+| `lib/calls.ts` | Backup phone calls and what they cost |
 | `lib/push.ts` | Creates and sends notifications |
 | `public/sw.js` | Shows notifications when no tab is open |
 
