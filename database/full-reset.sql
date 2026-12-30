@@ -1,18 +1,18 @@
 -- =============================================================================
--- Sahay+ — Database FULL RESET
--- Drops every public object and rebuilds the schema in a single paste.
+-- Sahay+ — FRESH START: wipes Sahay+ and creates everything again, in one file.
 --
--- ⚠️  DESTRUCTIVE: every row in every public table will be deleted.
--- auth.users rows are left alone so the project itself keeps existing.
+-- ⚠️  IT CAN'T BE UNDONE. It deletes every medicine, dose, message and family,
+-- and EVERY SIGN-IN ACCOUNT of this Supabase project. Everyone signs up again.
+-- Don't run it in a project that another app also uses.
 --
--- Paste this entire file into the Supabase SQL editor and run it once.
+-- Paste all of it into the Supabase SQL editor and press Run. No other script
+-- is needed after it. To keep your data, use setup.sql instead.
+--
+-- It is reset.sql, the accounts, then setup.sql. Change those files first; a
+-- test checks that this one says the same.
 -- =============================================================================
 
-
--- ============================================================================
--- PART 1 — DROP EVERYTHING  (verbatim from database/reset.sql)
--- ============================================================================
-
+-- >>> reset.sql
 -- 1. Drop every RLS policy on public tables
 do $$
 declare
@@ -82,18 +82,12 @@ drop type if exists public.timeline_event_type cascade;
 drop type if exists public.time_of_day         cascade;
 drop type if exists public.caregiver_status    cascade;
 drop type if exists public.user_role           cascade;
+-- <<< reset.sql
 
+-- Sign-in accounts. Without their profiles, which are gone now, they can't be used.
+delete from auth.users;
 
--- ============================================================================
--- PART 2 — RECREATE EVERYTHING  (verbatim from database/schema.sql)
--- ============================================================================
-
--- =============================================================================
--- Sahay+ — Supabase (Postgres) schema
--- Generated from docs/BACKEND_SCHEMA.md + lib/api.ts
--- Run this in the Supabase SQL editor (or via supabase db push).
--- =============================================================================
-
+-- >>> schema.sql
 -- Required extensions -------------------------------------------------------
 create extension if not exists "pgcrypto";   -- gen_random_uuid()
 create extension if not exists "citext";     -- case-insensitive email
@@ -473,6 +467,7 @@ create table if not exists public.notifications (
 create index if not exists notifications_user_idx
   on public.notifications (user_id, created_at desc);
 -- The same missed dose, reported by several phones, is only saved once.
+alter table public.notifications add column if not exists dedupe_key text; -- older projects
 create unique index if not exists notifications_dedupe_idx
   on public.notifications (user_id, dedupe_key);
 
@@ -726,5 +721,121 @@ alter table public.messages
 -- <<< languages
 
 -- =============================================================================
--- DONE
+-- CONSENT AND DELETING AN ACCOUNT  (same as accounts.sql)
 -- =============================================================================
+-- >>> accounts
+-- What the person agreed to before any health data is saved, and when.
+alter table public.users
+  add column if not exists consent_version smallint,
+  add column if not exists consent_at      timestamptz;
+
+-- A circle outlives its main caregiver: without one, the receiver keeps their
+-- medicines, and the next caregiver who enters the care code takes over.
+alter table public.care_relationships alter column caregiver_id drop not null;
+alter table public.care_relationships drop constraint if exists care_relationships_caregiver_id_fkey;
+alter table public.care_relationships
+  add constraint care_relationships_caregiver_id_fkey
+  foreign key (caregiver_id) references public.users(id) on delete set null;
+
+-- Before a main caregiver is deleted, whoever has been in the circle longest
+-- becomes the main caregiver.
+create or replace function public.tg_hand_over_circles()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  circle uuid;
+  heir   uuid;
+begin
+  for circle in select id from care_relationships where caregiver_id = old.id loop
+    heir := null;
+    select user_id into heir from care_members
+      where care_relationship_id = circle and user_id <> old.id and status = 'active'
+      order by created_at, id limit 1;
+    delete from care_members where care_relationship_id = circle and user_id = old.id;
+    update care_members set member_role = 'primary'
+      where care_relationship_id = circle and user_id = heir;
+    update care_relationships set caregiver_id = heir where id = circle;
+  end loop;
+  return old;
+end $$;
+revoke execute on function public.tg_hand_over_circles() from public, anon, authenticated;
+drop trigger if exists trg_users_hand_over on public.users;
+create trigger trg_users_hand_over before delete on public.users
+for each row execute function public.tg_hand_over_circles();
+-- <<< accounts
+-- <<< schema.sql
+
+-- >>> cron.sql
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+-- The key that proves a call comes from this database. It is made here and never
+-- leaves the project, so nobody has to copy it. The API can't read this schema.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.cron (
+  only_row  boolean     primary key default true check (only_row),
+  key       text        not null,
+  last_run  timestamptz
+);
+insert into private.cron (key) values (encode(extensions.gen_random_bytes(32), 'hex'))
+on conflict (only_row) do update set key = excluded.key;
+
+-- Is this the right key? Also remembers when the check last ran.
+create or replace function public.cron_start(key text)
+returns boolean language sql security definer set search_path = '' as $$
+  with run as (
+    update private.cron c set last_run = now() where c.key = cron_start.key returning 1
+  )
+  select exists (select 1 from run);
+$$;
+
+create or replace function public.cron_last_run()
+returns timestamptz language sql stable security definer set search_path = '' as $$
+  select last_run from private.cron;
+$$;
+
+-- Only the API may call them.
+revoke execute on function public.cron_start(text) from public, anon, authenticated;
+revoke execute on function public.cron_last_run()  from public, anon, authenticated;
+grant  execute on function public.cron_start(text) to service_role;
+grant  execute on function public.cron_last_run()  to service_role;
+
+select cron.schedule('sahay-minute', '* * * * *', $$
+  select net.http_post(
+    url := 'https://sahay-plus.vercel.app/api/cron/minute',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select key from private.cron)
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+$$);
+
+-- The scheduler keeps a line for every run. A week of them is enough.
+select cron.schedule('sahay-tidy', '30 21 * * *', $$
+  delete from cron.job_run_details where end_time < now() - interval '7 days';
+$$);
+-- <<< cron.sql
+
+-- =============================================================================
+-- REALTIME: open web pages hear about changes at once
+-- =============================================================================
+do $$
+declare
+  t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+  foreach t in array array['notifications', 'timeline_events', 'medications', 'medication_logs', 'wellness_entries', 'handovers'] loop
+    if not exists (select 1 from pg_publication_tables
+                   where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
+select 'Sahay+ is ready' as result;
