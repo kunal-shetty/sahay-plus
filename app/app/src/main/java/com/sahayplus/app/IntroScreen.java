@@ -19,11 +19,8 @@ import androidx.viewpager2.widget.ViewPager2;
 /** What Sahay+ does, in three pictures, then who this phone is for. Shown once on each phone. */
 public class IntroScreen extends Screen {
     private static final int[] ART = {R.drawable.art_home, R.drawable.art_medicine, R.drawable.art_help};
-    private static final String[] TITLES = {"Care that stays close", "Never miss a medicine", "Help is one tap away"};
-    private static final String[] TEXTS = {
-            "One calm place for a family to look after someone they love.",
-            "A gentle alarm rings on time, even offline. If a dose is late, caregivers are told.",
-            "Press SOS and every caregiver hears it. A hard jolt makes the phone ask if you're okay."};
+    private static final int[] TITLES = {R.string.intro_title_1, R.string.intro_title_2, R.string.intro_title_3};
+    private static final int[] TEXTS = {R.string.intro_text_1, R.string.intro_text_2, R.string.intro_text_3};
     private static final int ROLE = ART.length;
 
     public IntroScreen() { super(R.layout.screen_intro); }
@@ -45,6 +42,16 @@ public class IntroScreen extends Screen {
             }
             page.setAlpha(1 - away);
         });
+        LinearLayout languages = find(R.id.languages);
+        for (int i = 0; i < Lang.IDS.length; i++) {
+            String id = Lang.IDS[i];
+            TextView b = (TextView) LayoutInflater.from(requireContext()).inflate(R.layout.quick, languages, false);
+            b.setText(Lang.NAMES[i]);
+            b.setSelected(id.equals(Lang.chosen()));
+            b.setAlpha(b.isSelected() ? 1 : 0.6f);
+            b.setOnClickListener(v -> Lang.choose(id));
+            languages.addView(b);
+        }
         LinearLayout dots = find(R.id.dots);
         for (int i = 0; i <= ROLE; i++) {
             View d = new View(requireContext());
@@ -58,7 +65,7 @@ public class IntroScreen extends Screen {
                 if (gone()) return;
                 for (int i = 0; i <= ROLE; i++) mark(dots.getChildAt(i), i == at);
                 find(R.id.next).setVisibility(at == ROLE ? View.INVISIBLE : View.VISIBLE);
-                IntroScreen.this.<TextView>find(R.id.skip).setText(at == ROLE ? "I already have an account" : "Skip for now");
+                IntroScreen.this.<TextView>find(R.id.skip).setText(at == ROLE ? R.string.have_account : R.string.skip);
             }
         });
         tap(R.id.next, () -> pages.setCurrentItem(pages.getCurrentItem() + 1));
