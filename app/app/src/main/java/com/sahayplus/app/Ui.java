@@ -6,11 +6,14 @@ import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.annotation.NonNull;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -59,6 +62,13 @@ final class Ui {
             b.setText(button);
             b.setContentDescription(button + ", " + title);
             b.setOnClickListener(x -> tap.run());
+            if (large(v)) { // no room next to the text
+                ((ViewGroup) v).removeView(b);
+                ((ViewGroup) v.findViewById(R.id.title).getParent()).addView(b);
+                b.setMinWidth((int) (56 * v.getResources().getDisplayMetrics().density));
+                b.setPadding(0, b.getPaddingTop(), 0, b.getPaddingBottom());
+                b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+            }
         }
         into.addView(v);
         return v;
@@ -72,7 +82,10 @@ final class Ui {
             TextView b = (TextView) LayoutInflater.from(into.getContext()).inflate(R.layout.quick, into, false);
             b.setText(Lang.NAMES[i]);
             b.setSelected(id.equals(Lang.chosen()));
-            b.setAlpha(b.isSelected() ? 1 : 0.6f);
+            if (b.isSelected()) {
+                b.setBackgroundTintList(b.getContext().getColorStateList(R.color.main));
+                b.setTextColor(b.getContext().getColor(R.color.on_main));
+            }
             b.setOnClickListener(v -> Lang.choose(id));
             into.addView(b);
         }
@@ -87,9 +100,11 @@ final class Ui {
             row(into, R.drawable.ic_phone, Tint.SKY, Json.str(p, "name"), join(Json.str(p, "relationship"), Json.str(p, "phone")), Lang.s(R.string.call), () -> dial(into.getContext(), Json.str(p, "phone")));
         row(into, R.drawable.ic_sos, Tint.ROSE, Lang.s(R.string.emergency_services), EMERGENCY, Lang.s(R.string.call), () -> dial(into.getContext(), EMERGENCY));
     }
+    /** Has the person chosen large letters in the phone's settings? */
+    static boolean large(View v) { return v.getResources().getConfiguration().fontScale > 1.2f; }
     /** Side by side is too narrow for large letters, so then they go under each other. */
     static void stack(LinearLayout cards) {
-        if (cards.getResources().getConfiguration().fontScale <= 1.2f) return;
+        if (!large(cards)) return;
         cards.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < cards.getChildCount(); i++) {
             LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) cards.getChildAt(i).getLayoutParams();
@@ -107,8 +122,18 @@ final class Ui {
         contacts(list, circle);
         new MaterialAlertDialogBuilder(c).setTitle(R.string.call_someone).setView(list).setNegativeButton(R.string.close, null).show();
     }
+    /** TalkBack calls it a button, whatever it is made of. */
+    static void button(View v) {
+        if (v instanceof Button || v instanceof android.widget.ImageButton) return;
+        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(@NonNull View host, @NonNull AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(Button.class.getName());
+            }
+        });
+    }
     static String greeting() {
-        int h = java.time.LocalTime.now(Day.ZONE).getHour();
+        int h = java.time.Instant.ofEpochMilli(System.currentTimeMillis()).atZone(Day.ZONE).getHour();
         return Lang.s(h < 12 ? R.string.good_morning : h < 17 ? R.string.good_afternoon : R.string.good_evening);
     }
     /** Medicines take turns with the colours, so they are easier to tell apart. */
