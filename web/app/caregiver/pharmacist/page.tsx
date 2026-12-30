@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
 import { useSahay } from "@/lib/sahay-context";
-import { type Medication, timeOfDayLabels } from "@/lib/types";
+import { whenText } from "@/lib/doses";
+import { type Medication } from "@/lib/types";
 import { getLocalMedMeta } from "@/lib/medication-meta";
 import { cn } from "@/lib/utils";
 import { PillIcon } from "@/components/pill-visualizer";
@@ -352,7 +353,7 @@ function MedicineRow({
           <div>
             <p className="font-semibold">{med.name}</p>
             <p className="text-muted-foreground">
-              {med.dosage} · {timeOfDayLabels[med.timeOfDay]}
+              {med.dosage} · {whenText(med)}
             </p>
           </div>
         </div>
