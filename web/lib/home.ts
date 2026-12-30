@@ -84,7 +84,7 @@ async function loadCircle(userId: string, c: CircleSummary, date: string, lang: 
     const medName = new Map(meds.map((m) => [m.id, m.name]));
 
     const peopleIds = [
-        ...new Set([c.primary_caregiver_id, ...events.map((e) => e.actor_id).filter(Boolean)]),
+        ...new Set([c.primary_caregiver_id, ...events.map((e) => e.actor_id)].filter(Boolean)),
     ];
     const people = new Map(
         rows(await supabase.from("users").select("id, name").in("id", peopleIds)).map((p) => [p.id, p.name]),
@@ -93,7 +93,7 @@ async function loadCircle(userId: string, c: CircleSummary, date: string, lang: 
 
     return {
         ...summary(c),
-        primary: { id: c.primary_caregiver_id, name: people.get(c.primary_caregiver_id) || "Caregiver" },
+        primary: { id: c.primary_caregiver_id, name: people.get(c.primary_caregiver_id) || (c.primary_caregiver_id ? "Caregiver" : "") },
         medicines: active
             .map((m) => {
                 const { cleanNotes, meta } = decodeMedicationNotes(m.notes || undefined);
