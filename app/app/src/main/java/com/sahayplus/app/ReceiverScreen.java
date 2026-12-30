@@ -36,7 +36,7 @@ public class ReceiverScreen extends Screen {
         tap(R.id.share, () -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, Lang.s(R.string.share_text, code())), null)));
         tap(R.id.speak, this::speak);
-        tap(R.id.notesOff, () -> host().push(new MoreScreen()));
+        tap(R.id.notesOff, () -> host().push(new HealthScreen()));
         tap(R.id.undo, () -> { Alarms.mark(requireContext(), Api.circle(), undo, false, true); forgetUndo.run(); });
     }
     @Override public void onStart() { super.onStart(); Alarms.update(requireContext(), false); }
@@ -48,7 +48,8 @@ public class ReceiverScreen extends Screen {
         String name = Json.str(Json.obj(Api.home(), "user"), "name");
         this.<TextView>find(R.id.hello).setText(name.split(" ")[0]);
         this.<TextView>find(R.id.greeting).setText(Ui.greeting());
-        Ui.show(find(R.id.notesOff), !Notes.allowed(requireContext()));
+        Ui.show(find(R.id.notesOff), Health.serious(requireContext()));
+        this.<TextView>find(R.id.notesOffText).setText(Notes.allowed(requireContext()) ? R.string.health_banner : R.string.notes_off);
         Ui.show(find(R.id.linkCard), c == null);
         Ui.show(find(R.id.today), c != null);
         this.<TextView>find(R.id.code).setText(code());
