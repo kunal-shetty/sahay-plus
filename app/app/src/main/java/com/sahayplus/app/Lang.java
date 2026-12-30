@@ -26,9 +26,12 @@ final class Lang {
     /** What the app is in right now. */
     static String ui() { return ui; }
     static String s(int id, Object... with) { return words.getString(id, with); }
-    static Context wrap(Context c) {
+    /** In the language they chose, even where a caregiver's app stays in English. */
+    static String mine(int id) { return in(app, chosen()).getString(id); }
+    static Context wrap(Context c) { return in(c, ui); }
+    private static Context in(Context c, String lang) {
         Configuration conf = new Configuration(c.getResources().getConfiguration());
-        conf.setLocale(Locale.forLanguageTag(ui + "-IN"));
+        conf.setLocale(Locale.forLanguageTag(lang + "-IN"));
         return c.createConfigurationContext(conf);
     }
 
@@ -77,6 +80,7 @@ final class Lang {
         if (ui.equals("en")) return message;
         switch (status) {
             case 401: return s(path.equals("/api/auth/session") ? R.string.wrong_password : R.string.please_sign_in);
+            case 403: return s(path.equals("/api/auth/me") ? R.string.password_wrong : R.string.went_wrong);
             case 409: return path.equals("/api/auth/register") ? s(R.string.account_exists) : s(R.string.went_wrong);
             case 429: return s(R.string.too_many);
             default: return s(R.string.went_wrong);
