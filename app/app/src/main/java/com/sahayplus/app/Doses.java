@@ -81,7 +81,7 @@ final class Doses {
             for (String t : times) {
                 JSONObject l = log(circle, id, date, t);
                 boolean taken = l != null && l.optBoolean("taken");
-                out.add(Json.of("id", id, "name", Json.str(m, "name"), "dosage", Json.str(m, "dosage"), "food", Json.str(m, "food"), "about", Json.str(m, "about"),
+                out.add(Json.of("id", id, "name", Json.str(m, "name"), "dosage", Json.str(m, "dosage"), "food", Json.str(m, "food"), "about", Json.str(m, "about"), "voice", Json.str(m, "voice"),
                         "date", date, "time", t, "key", key(id, date, t), "taken", taken, "skipped", l != null && !taken, "taken_at", taken ? Json.str(l, "taken_at") : null));
             }
         }
