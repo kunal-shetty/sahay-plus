@@ -115,6 +115,8 @@ to remove it first, which also removes their sign-in and alarms.
 - [ ] The keep-nothing setting is on in the Sarvam account ([why](PRIVACY.md#where-it-goes))
 - [ ] A prescription was scanned, and every line compared with the paper
 - [ ] An SOS without a response rang the right phone ([setup](PHONE_CALLS.md))
+- [ ] Every number for backup calls was checked with its owner ([why](PHONE_CALLS.md))
+- [ ] TalkBack and the largest text were tried on a real phone
 - [ ] Demo accounts are gone, or their passwords have been changed
 - [ ] `NEXT_PUBLIC_DEMO_MODE` is not `true`
 - [ ] You have a way to back up the database
