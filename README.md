@@ -45,9 +45,9 @@ You need Node 22.12 or newer and a Supabase project.
    but notification pop-ups don't arrive.
 4. In `web/`, run `npm ci`, then `npm run dev`, and create accounts at `/login`.
 
-For a project that already has data, run `database/push.sql` instead of step 2.
-It adds what notifications need and deletes nothing. Run it before deploying, and
-`database/cron.sql` once the site is live.
+For a project that already has data, run `database/push.sql` and
+`database/schedules.sql` instead of step 2. They delete nothing. Run them before
+deploying, and `database/cron.sql` once the site is live.
 
 ### Demo data
 
