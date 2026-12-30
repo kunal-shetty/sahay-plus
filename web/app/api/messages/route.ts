@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
         const crId = searchParams.get("care_relationship_id");
         const limit = clampInt(searchParams.get("limit"), 50, 1, 200);
         const offset = clampInt(searchParams.get("offset"), 0, 0, 100_000);
-        await requireCircle(req, crId);
+        const { user } = await requireCircle(req, crId);
 
         const { data, error, count } = await supabase
             .from("messages")
@@ -34,8 +34,10 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json(
             {
-                messages: (data || []).map((m) => ({
+                messages: (data || []).map(({ translations, ...m }) => ({
                     ...m,
+                    // In the reader's language, when they didn't write it themselves
+                    translation: (m.from_user_id !== user.id && translations?.[user.language]) || null,
                     from_name: byId.get(m.from_user_id)?.name ?? null,
                     from_role: byId.get(m.from_user_id)?.role ?? null,
                 })),
