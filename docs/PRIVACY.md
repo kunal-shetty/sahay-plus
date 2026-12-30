@@ -23,9 +23,13 @@ A caregiver who is waiting for approval sees none of it.
 | --- | --- |
 | Supabase | Everything above, and passwords in hashed form |
 | Vercel | Requests to the website and API, and page view statistics |
-| Groq | Voice recordings and the text of what was said, only when someone uses voice |
+| Sarvam AI | Voice recordings and the text of what was said, when someone uses voice, with the names of today's medicines; each medicine's name, dose and food note, for the spoken reminder; messages, when the circle reads more than one language |
 | Google Firebase and browser push services | The text of notifications, if push is on |
 | WhatsApp, email, phone | Only what a caregiver chooses to share or call |
+
+Medicine names, doses and links are taken out of a message before it is translated,
+and put back after. How long Sarvam keeps what it gets is a setting of the Sarvam
+account, not of this code. Choose to keep nothing.
 
 ## On the device
 
