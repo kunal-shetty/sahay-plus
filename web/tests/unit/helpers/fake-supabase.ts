@@ -14,7 +14,7 @@ export const tokens: Record<string, string> = {};
 export const broken = new Set<string>();
 
 const UNIQUE: Record<string, string[][]> = {
-  medication_logs: [['medication_id', 'date']],
+  medication_logs: [['medication_id', 'date', 'time']],
   notifications: [['user_id', 'dedupe_key']],
   push_devices: [['address']],
 };
