@@ -57,9 +57,9 @@ export const api = {
         setLanguage: (language: Lang) =>
             request<{ user: any }>("/auth/me", { method: "PATCH", body: JSON.stringify({ language }) }),
 
-        /** The number for backup calls; empty means no calls. */
-        setPhone: (phone: string) =>
-            request<{ user: { phone: string | null } }>("/auth/me", { method: "PATCH", body: JSON.stringify({ phone }) }),
+        /** The number for backup calls, typed twice; empty means no calls. */
+        setPhone: (phone: string, phone_again = "") =>
+            request<{ user: { phone: string | null } }>("/auth/me", { method: "PATCH", body: JSON.stringify({ phone, phone_again }) }),
 
         /** Agrees to the text of this version (lib/consent.ts). */
         consent: (consent: number, language: Lang) =>
