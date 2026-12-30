@@ -17,6 +17,7 @@ export function toThread(rows: any[], me: string, receiverId?: string): CareMess
             from: m.from_role === "care_receiver" || String(m.from_user_id) === receiverId ? "careReceiver" : "caregiver",
             senderName: m.from_user_id === me ? undefined : m.from_name || undefined,
             text: m.text,
+            translation: m.translation || undefined,
             timestamp: m.created_at,
             isRead: !!m.is_read,
             isQuickMessage: false,
