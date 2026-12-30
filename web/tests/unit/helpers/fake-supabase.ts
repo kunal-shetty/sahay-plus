@@ -17,6 +17,7 @@ const UNIQUE: Record<string, string[][]> = {
   medication_logs: [['medication_id', 'date', 'time']],
   notifications: [['user_id', 'dedupe_key']],
   push_devices: [['address']],
+  care_members: [['care_relationship_id', 'user_id']],
 };
 const DEFAULTS: Record<string, Row> = { messages: { is_read: false } };
 
@@ -45,6 +46,7 @@ function query(table: string) {
   let options: any = {};
   let order: { col: string; up: boolean }[] = [];
   let max = Infinity;
+  let first = 0;
 
   const run = (): { data: any; error: any } => {
     db[table] ||= [];
@@ -74,7 +76,7 @@ function query(table: string) {
       }
       return 0;
     });
-    return { data: structuredClone(sorted.slice(0, max)), error: null };
+    return { data: structuredClone(sorted.slice(first, first + max)), error: null };
   };
   const one = (strict: boolean) => async () => {
     const { data, error } = run();
@@ -91,13 +93,14 @@ function query(table: string) {
     delete: () => ((action = 'delete'), b),
     eq: (c: string, v: any) => (filters.push((r) => r[c] === v), b),
     neq: (c: string, v: any) => (filters.push((r) => r[c] !== v), b),
+    is: (c: string, v: any) => (filters.push((r) => (r[c] ?? null) === v), b),
     in: (c: string, v: any[]) => (filters.push((r) => v.includes(r[c])), b),
     gt: (c: string, v: any) => (filters.push((r) => r[c] > v), b),
     gte: (c: string, v: any) => (filters.push((r) => r[c] >= v), b),
     not: (c: string, _op: string, v: string) => (filters.push((r) => r[c] != null && !like(r[c], v)), b),
     order: (col: string, o: any = {}) => (order.push({ col, up: o.ascending !== false }), b),
     limit: (n: number) => ((max = n), b),
-    range: (_from: number, to: number) => ((max = to + 1), b), // only ever read from the start
+    range: (from: number, to: number) => ((first = from), (max = to + 1 - from), b),
     single: one(true),
     maybeSingle: one(false),
     then: (ok: any, fail: any) => Promise.resolve().then(run).then(ok, fail),
@@ -108,6 +111,11 @@ function query(table: string) {
 /** Database functions, by name. */
 export const functions: Record<string, (args: any) => unknown> = {};
 
+/** Accounts deleted through the admin API. */
+export const deleted: string[] = [];
+/** What the database does by itself when an account goes. */
+export const onDelete: { run: (id: string) => void } = { run: () => {} };
+
 export const supabase = {
   from: query,
   rpc: async (name: string, args?: any) =>
@@ -115,6 +123,14 @@ export const supabase = {
       ? { data: functions[name](args), error: null }
       : { data: null, error: { message: `no function ${name}` } },
   auth: {
+    admin: {
+      deleteUser: async (id: string) => {
+        deleted.push(id);
+        db.users = db.users.filter((u) => u.id !== id);
+        onDelete.run(id);
+        return { data: {}, error: null };
+      },
+    },
     getClaims: async (token: string) =>
       tokens[token]
         ? { data: { claims: { sub: tokens[token] } }, error: null }
