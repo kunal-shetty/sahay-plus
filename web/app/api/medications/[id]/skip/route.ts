@@ -12,7 +12,7 @@ export async function POST(
         const who = await requireRowInCircle(req, "medications", id);
         const body = await req.json().catch(() => ({}));
         const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : null;
-        const log = await recordDose(who, id, false, { note });
+        const log = await recordDose(who, id, false, { note, date: body.date, time: body.time, undo: body.undo === true });
         return NextResponse.json({ message: "Medication marked as skipped", log }, { status: 201 });
     } catch (error) {
         return errorResponse(error, "Failed to mark medication as skipped");
