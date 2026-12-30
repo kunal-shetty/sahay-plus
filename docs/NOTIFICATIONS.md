@@ -17,7 +17,7 @@ The server's check needs `database/cron.sql`, see
 | What happened | Who is told |
 | --- | --- |
 | A dose is taken, or someone corrects one | The other caregivers |
-| A dose is 15 minutes late | Caregivers, once per medicine per day |
+| A dose is 15 minutes late | Caregivers, once for each dose |
 | SOS | Every other caregiver in the circle |
 | No answer to "Are you okay?" for 5 minutes | Caregivers |
 | The receiver checks in with how they feel | Caregivers |
