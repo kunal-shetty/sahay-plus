@@ -90,6 +90,23 @@ public class ScreensTest {
         for (String s : new String[]{"8888888888", "+91 88888 88888", "088888-88888", "918888888888"}) assertEquals("8888888888", MoreScreen.tenDigits(s));
         for (String s : new String[]{"", "112", "12345 67890", "88888 8888", "+1 415 555 0100"}) assertEquals("", MoreScreen.tenDigits(s));
     }
+    /** Half a name on each line could be read as another medicine. */
+    @Test public void aLongMedicineNameStaysInOnePiece() {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        TextView t = new TextView(c);
+        t.setLayoutParams(new android.view.ViewGroup.LayoutParams(400, -2));
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 100);
+        for (String name : new String[]{"Hydrochlorothiazide", "Atorvastatin 10", "Iron"}) {
+            Ui.whole(t, name);
+            for (int i = 0; i < 3; i++) {
+                t.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+                t.layout(0, 0, 400, t.getMeasuredHeight());
+                if (i < 2) Ui.fit(t, 100); // on a screen, every layout does this
+            }
+            assertEquals(name, name.split(" ").length, t.getLineCount());
+        }
+        assertEquals(100, t.getTextSize(), 1);
+    }
     private void receiver(String lang) {
         for (float size : new float[]{1, 2}) {
             look("receiver", lang, size, true, ReceiverScreen::new);
