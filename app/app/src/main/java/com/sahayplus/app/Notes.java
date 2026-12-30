@@ -35,13 +35,13 @@ final class Notes {
 
     static void channels(Context c) {
         Uri soft = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), alarm = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        channel(c, GENTLE, "Medicine time", NotificationManager.IMPORTANCE_HIGH, soft, true);
-        channel(c, LOUD, "Medicine is late", NotificationManager.IMPORTANCE_HIGH, alarm, true);
-        channel(c, STILL, "Medicine still to take", NotificationManager.IMPORTANCE_LOW, null, false);
-        channel(c, URGENT, "SOS and safety checks", NotificationManager.IMPORTANCE_HIGH, alarm, true);
-        channel(c, MISSED, "Missed medicines", NotificationManager.IMPORTANCE_HIGH, soft, false);
-        channel(c, MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH, soft, false);
-        channel(c, UPDATES, "Doses, check-ins and refills", NotificationManager.IMPORTANCE_DEFAULT, soft, false);
+        channel(c, GENTLE, Lang.s(R.string.channel_medicine), NotificationManager.IMPORTANCE_HIGH, soft, true);
+        channel(c, LOUD, Lang.s(R.string.channel_late), NotificationManager.IMPORTANCE_HIGH, alarm, true);
+        channel(c, STILL, Lang.s(R.string.channel_waiting), NotificationManager.IMPORTANCE_LOW, null, false);
+        channel(c, URGENT, Lang.s(R.string.channel_urgent), NotificationManager.IMPORTANCE_HIGH, alarm, true);
+        channel(c, MISSED, Lang.s(R.string.channel_missed), NotificationManager.IMPORTANCE_HIGH, soft, false);
+        channel(c, MESSAGES, Lang.s(R.string.messages), NotificationManager.IMPORTANCE_HIGH, soft, false);
+        channel(c, UPDATES, Lang.s(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT, soft, false);
     }
     /** `alarm` plays it like an alarm clock, so silent mode doesn't hide it. */
     private static void channel(Context c, String id, String name, int importance, Uri sound, boolean alarm) {
@@ -123,6 +123,7 @@ final class Notes {
     /** Rings for one dose, or stops ringing when it's null. Called often, so it leaves a ringing one alone. */
     static void medicine(Context c, JSONObject m, long now) {
         Doses.Stage stage = m == null ? Doses.Stage.NONE : Alarms.stage(m);
+        if (Speech.talking() && stage != Doses.Stage.NONE) stage = Doses.Stage.QUIET; // for the few seconds the alarm screen speaks
         String dose = Json.str(m, "key"), tag = MEDICINE + stage + ":" + dose;
         boolean showing = false;
         for (StatusBarNotification n : c.getSystemService(NotificationManager.class).getActiveNotifications()) {
@@ -131,14 +132,14 @@ final class Notes {
         }
         if (stage == Doses.Stage.NONE || showing) return;
         boolean ring = stage != Doses.Stage.QUIET;
-        String about = Ui.join(Json.str(m, "dosage"), Json.str(m, "food"), "Due " + Day.clock(Json.str(m, "time")));
+        String about = Ui.join(Json.str(m, "dosage"), Json.str(m, "food"), Lang.s(R.string.due_at, Day.clock(Json.str(m, "time"))));
         PendingIntent screen = PendingIntent.getActivity(c, 0, new Intent(c, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder b = builder(c, !ring ? STILL : stage == Doses.Stage.LOUD ? LOUD : GENTLE, "Time for " + Json.str(m, "name"), about)
+        NotificationCompat.Builder b = builder(c, !ring ? STILL : stage == Doses.Stage.LOUD ? LOUD : GENTLE, Lang.s(R.string.time_for, Json.str(m, "name")), about)
                 .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true).setAutoCancel(false).setContentIntent(screen)
                 .setDeleteIntent(Alarms.button(c, false, dose)) // swiping it away is a snooze, not a "no"
-                .addAction(0, "I took it", Alarms.button(c, true, dose))
-                .addAction(0, "In " + Doses.SNOOZE + " minutes", Alarms.button(c, false, dose));
+                .addAction(0, Lang.s(R.string.took), Alarms.button(c, true, dose))
+                .addAction(0, Lang.s(R.string.in_minutes, Doses.SNOOZE), Alarms.button(c, false, dose));
         if (ring) b.setFullScreenIntent(screen, true);
         Notification n = b.build();
         if (ring) n.flags |= Notification.FLAG_INSISTENT;
@@ -146,13 +147,13 @@ final class Notes {
     }
     static void check(Context c) {
         PendingIntent screen = open(c, "check");
-        Notification n = builder(c, URGENT, "Are you okay?", "Your phone felt a hard jolt. Tap to answer.").setSmallIcon(R.drawable.ic_alert)
+        Notification n = builder(c, URGENT, Lang.s(R.string.are_you_okay), Lang.s(R.string.jolt_note)).setSmallIcon(R.drawable.ic_alert)
                 .setCategory(NotificationCompat.CATEGORY_ALARM).setOngoing(true).setContentIntent(screen).setFullScreenIntent(screen, true).build();
         post(c, CHECK, n);
     }
     static void endCheck(Context c) { cancel(c, CHECK); }
     static void signedOut(Context c) {
-        post(c, SIGNED_OUT, builder(c, MISSED, "You were signed out", "Open Sahay+ and sign in, or medicine alarms won't ring.").setContentIntent(open(c, "home")).build());
+        post(c, SIGNED_OUT, builder(c, MISSED, Lang.s(R.string.signed_out), Lang.s(R.string.signed_out_about)).setContentIntent(open(c, "home")).build());
     }
 
     private Notes() {}
