@@ -421,6 +421,13 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | POST | `/push` | Register this phone or browser |
 | DELETE | `/push` | Stop push on one device |
 
+### Checks
+
+| Method | Endpoint | Description |
+| ------ | -------- | ----------- |
+| GET | `/health` | Whether the app, the late dose check and push work; public |
+| POST | `/cron/minute` | Looks for late doses; only the database's scheduler has the key |
+
 ### Voice
 All use Groq, need `GROQ_API_KEY`, and are rate-limited.
 
