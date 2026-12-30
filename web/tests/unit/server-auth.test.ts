@@ -51,7 +51,7 @@ vi.mock('@/lib/supabase', () => ({
 const REL = '6bf08cde-e688-4991-8609-ae77bbeaf981';
 const OTHER_REL = '7cf08cde-e688-4991-8609-ae77bbeaf982';
 const MED = '11111111-0000-4000-8000-000000000001';
-const user = (id: string, role: string) => ({ id, email: `${id}@x.com`, name: id, nickname: null, role, care_code: null });
+const user = (id: string, role: string) => ({ id, email: `${id}@x.com`, name: id, nickname: null, role, care_code: null, consent_version: 1 });
 
 function req(token?: string) {
   return new Request('http://localhost/api/x', {
