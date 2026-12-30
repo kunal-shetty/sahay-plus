@@ -42,6 +42,8 @@ export interface AppUser {
     role: UserRole | null;
     care_code: string | null;
     language: Lang;
+    /** What they agreed to (lib/consent.ts), or null. */
+    consent_version: number | null;
 }
 
 /** How the caller relates to a care circle. */
@@ -51,7 +53,8 @@ export interface CircleContext {
     user: AppUser;
     relationship: {
         id: string;
-        caregiver_id: string;
+        /** Null once the last caregiver has deleted their account. */
+        caregiver_id: string | null;
         care_receiver_id: string;
         [key: string]: any;
     };
@@ -87,12 +90,21 @@ export async function requireUser(req: Request): Promise<AppUser> {
 
     const { data: profile } = await supabase
         .from("users")
-        .select("id, email, name, nickname, role, care_code, language")
+        .select("id, email, name, nickname, role, care_code, language, consent_version")
         .eq("id", userId)
         .maybeSingle();
 
     if (!profile) throw new HttpError(401, "Account not found.");
     return profile as AppUser;
+}
+
+/**
+ * Nothing about anyone's health is read or saved before the person agrees.
+ * Only a first "yes" is needed: a newer text must never hold up a dose or an SOS.
+ * @throws HttpError 403
+ */
+export function requireConsent(user: AppUser): void {
+    if (!user.consent_version) throw new HttpError(403, "Please open Sahay+ and agree to how your data is used first.");
 }
 
 /**
@@ -159,6 +171,7 @@ export async function requireCircle(
     opts: CircleOptions = {},
 ): Promise<CircleContext> {
     const user = await requireUser(req);
+    requireConsent(user);
     if (!relationshipId) {
         throw new HttpError(400, "care_relationship_id is required");
     }
@@ -183,6 +196,7 @@ export async function requireRowInCircle(
     opts: CircleOptions = {},
 ): Promise<CircleContext & { row: any }> {
     const user = await requireUser(req);
+    requireConsent(user);
     if (!isUuid(rowId)) throw new HttpError(404, "Not found");
 
     const { data: row } = await supabase
