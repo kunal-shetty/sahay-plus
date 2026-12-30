@@ -20,7 +20,7 @@ export async function GET(
         const { data: people } = await supabase
             .from("users")
             .select("id, name, nickname, care_code")
-            .in("id", [relationship.care_receiver_id, relationship.caregiver_id]);
+            .in("id", [relationship.care_receiver_id, relationship.caregiver_id].filter(Boolean));
 
         const receiver = people?.find((p) => p.id === relationship.care_receiver_id);
         const primary = people?.find((p) => p.id === relationship.caregiver_id);
