@@ -4,6 +4,7 @@
  * so API routes can tell who is calling.  Use it for every /api request.
  */
 
+import { inDemo } from "./demo-mode";
 import { supabase } from "./supabase-client";
 
 /** The current access token (refreshed by supabase-js when needed). */
@@ -12,11 +13,12 @@ export async function getAccessToken(): Promise<string | null> {
     return data.session?.access_token ?? null;
 }
 
-/** fetch() with `Authorization: Bearer <token>` added when signed in. */
+/** fetch() with `Authorization: Bearer <token>` added when signed in. The example family answers for itself. */
 export async function authFetch(
     input: string,
     init: RequestInit = {},
 ): Promise<Response> {
+    if (inDemo()) return (await import("./demo")).demoFetch(input, init);
     const token = await getAccessToken();
     const headers = new Headers(init.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
