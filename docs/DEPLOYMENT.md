@@ -35,6 +35,11 @@ makes its own key.
 
 `/api/health` shows `"late_doses_checked": true` within a minute or two.
 
+## Prescription scan and phone calls
+
+The scan needs only `SARVAM_API_KEY`. Phone calls need an agent and a rented number:
+see [Backup phone calls](PHONE_CALLS.md).
+
 ## Password reset emails
 
 Supabase's own email service only writes to members of your Supabase team, and
@@ -108,6 +113,8 @@ to remove it first, which also removes their sign-in and alarms.
 - [ ] Someone who speaks Hindi and someone who speaks Marathi have read the consent
       text and every receiver screen, alarm and notification
 - [ ] The keep-nothing setting is on in the Sarvam account ([why](PRIVACY.md#where-it-goes))
+- [ ] A prescription was scanned, and every line compared with the paper
+- [ ] An SOS without a response rang the right phone ([setup](PHONE_CALLS.md))
 - [ ] Demo accounts are gone, or their passwords have been changed
 - [ ] `NEXT_PUBLIC_DEMO_MODE` is not `true`
 - [ ] You have a way to back up the database
