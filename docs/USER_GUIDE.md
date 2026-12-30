@@ -66,7 +66,8 @@ If you care for more than one person, switch between them at the top of Home.
 - **Forgot your password?** Tap that on the sign-in screen. The email has a link to
   choose a new one. Phones that are signed in stay signed in, so alarms keep ringing.
 - **Your data.** Under Settings you can download it, or delete your account for good.
-- **Phone calls.** If calls are set up, add your number under Settings. Caregivers are
+- **Phone calls.** If calls are set up, add your own number under Settings.
+  You type it twice and confirm it, because a wrong digit rings a stranger. Caregivers are
   called about an SOS nobody reacts to, the care receiver about a dose that stays
   open. Calls have a monthly limit, so never count on them alone.
 - **Updates.** The app says when there is a new version. Install it over the old
