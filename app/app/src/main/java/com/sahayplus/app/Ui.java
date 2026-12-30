@@ -3,6 +3,8 @@ package com.sahayplus.app;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.text.TextPaint;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -35,6 +37,25 @@ final class Ui {
     static void show(View v, boolean on) { v.setVisibility(on ? View.VISIBLE : View.GONE); }
     /** Sets a text, and hides the view when there's nothing to say. */
     static void text(TextView v, String s) { v.setText(s); show(v, !s.isEmpty()); }
+    /** Sets a text whose words must stay whole, such as a medicine's name: a word that doesn't fit gets smaller. */
+    static void whole(TextView v, String s) {
+        if (v.getTag(R.id.name) == null) {
+            float chosen = v.getTextSize();
+            v.setTag(R.id.name, chosen);
+            v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> v.post(() -> fit(v, chosen)));
+        }
+        v.setText(s);
+    }
+    static void fit(TextView v, float chosen) {
+        int room = v.getWidth() - v.getCompoundPaddingLeft() - v.getCompoundPaddingRight();
+        if (room <= 0) return;
+        TextPaint p = new TextPaint(v.getPaint());
+        p.setTextSize(chosen);
+        float widest = 0;
+        for (String word : v.getText().toString().split("\\s+")) widest = Math.max(widest, p.measureText(word));
+        float size = widest > room ? (float) Math.floor(chosen * room / widest) - 1 : chosen;
+        if (Math.abs(size - v.getTextSize()) > .5f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+    }
     static void toast(Context c, String s) { Toast.makeText(c, s, Toast.LENGTH_LONG).show(); }
     /** The ones that aren't empty. */
     static List<String> parts(String... all) {
@@ -54,7 +75,7 @@ final class Ui {
         i.setImageResource(icon);
         i.setImageTintList(v.getContext().getColorStateList(tint.ink));
         i.setBackgroundTintList(v.getContext().getColorStateList(tint.back));
-        ((TextView) v.findViewById(R.id.title)).setText(title);
+        whole(v.findViewById(R.id.title), title);
         text(v.findViewById(R.id.sub), sub);
         Button b = v.findViewById(R.id.button);
         show(b, button != null);
