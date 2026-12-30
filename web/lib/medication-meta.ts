@@ -5,6 +5,7 @@
  * column truncation or exposing raw metadata strings to the UI.
  */
 
+import { inDemo } from "./demo-mode";
 import { type MedicationColor, type MedicationShape, type FoodInstruction } from "./types";
 
 export interface MedicationVisualMeta {
@@ -91,7 +92,7 @@ export function saveLocalMedMeta(
   name: string,
   meta: MedicationVisualMeta
 ) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || inDemo()) return;
   try {
     const existing = getLocalMedMeta(id, name) || {};
     const merged = { ...existing, ...meta };
@@ -118,7 +119,7 @@ export function getLocalMedMeta(
   id?: string,
   name?: string
 ): MedicationVisualMeta | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || inDemo()) return null;
   try {
     if (id) {
       const item = window.localStorage.getItem(`sahay_med_meta_${id}`);
