@@ -12,6 +12,7 @@
 
 import { randomUUID } from "crypto";
 import { supabase } from "./supabase";
+import { addDays, dayDoses, daysLeft, dosesOn, momentOf, nearestDose, WINDOW_MIN } from "./schedule";
 import { APP_TIME_ZONE, toLocalDateString } from "./utils";
 import { notify, others, refreshPhones } from "./push";
 import {
@@ -27,10 +28,9 @@ const DAY_MS = 86_400_000;
 const ALREADY_SAVED = "23505";
 /** How late a dose is before the family is told. */
 export const MISSED_AFTER_MIN = 15;
-/** The server's own check gives up on a dose after this, when the phone stops asking too. */
-const STOP_TELLING_MIN = 180;
 /** Rows read at a time. Supabase never returns more than 1000. */
 const PAGE = 500;
+const LOW_SUPPLY_DAYS = 3;
 
 // ---- Small helpers ----
 
@@ -44,27 +44,6 @@ function rowId(id: unknown): string {
     if (id === undefined || id === null) return randomUUID();
     if (!isUuid(id)) throw new HttpError(400, "Invalid id");
     return id;
-}
-
-const SLOT_TIME: Record<string, string> = { morning: "08:00", afternoon: "13:00", evening: "19:00" };
-
-/** "HH:MM" a medicine is due, from its time or else its part of the day. */
-export function dueTime(med: { time?: string | null; time_of_day: string }): string {
-    return /^\d{2}:\d{2}/.test(med.time || "") ? med.time!.slice(0, 5) : SLOT_TIME[med.time_of_day] || "08:00";
-}
-
-/** The clock time in the app's time zone, as minutes after midnight. */
-export function minutesOf(moment: Date): number {
-    const [h, m] = new Intl.DateTimeFormat("en-GB", {
-        timeZone: APP_TIME_ZONE,
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-    })
-        .format(moment)
-        .split(":")
-        .map(Number);
-    return h * 60 + m;
 }
 
 const clock = (moment: Date) =>
@@ -112,6 +91,23 @@ async function receiverName(who: CircleContext): Promise<string> {
 
 // ---- Doses ----
 
+/** The dose someone means: the one they name, or else the planned one closest to that moment. */
+function whichDose(med: any, named: { date?: unknown; time?: unknown }, at: Date): { date: string; time: string } {
+    if (named.date === undefined && named.time === undefined) return nearestDose(med, at.getTime());
+    const date = String(named.date), time = String(named.time);
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? momentOf(date, time) : NaN;
+    // A dose is confirmed around its day. The time may be gone from the schedule: it was still taken.
+    if (!(Math.abs(due - at.getTime()) < 8 * DAY_MS)) throw new HttpError(400, "That dose doesn't exist");
+    return { date, time };
+}
+
+/** Days of supply left, read again because the database has just counted the dose. */
+async function suppliedDays(medicationId: string): Promise<number | null> {
+    const { data, error } = await supabase.from("medications").select("*").eq("id", medicationId).maybeSingle();
+    logIfError("supply", { error });
+    return data ? daysLeft(data) : null;
+}
+
 /**
  * Marks a dose taken, or not taken.  Not taken means one of two things: taking
  * back "taken" clears the day's record, so the dose counts as due again;
@@ -121,17 +117,18 @@ export async function recordDose(
     who: CircleContext,
     medicationId: unknown,
     taken: boolean,
-    opts: { at?: unknown; note?: string | null; undo?: boolean } = {},
+    opts: { at?: unknown; date?: unknown; time?: unknown; note?: string | null; undo?: boolean } = {},
 ) {
     const med = await medicineIn(who, medicationId);
     const at = happenedAt(opts.at);
-    const date = toLocalDateString(at);
+    const { date, time } = whichDose(med, opts, at);
 
     const { data: before, error: readError } = await supabase
         .from("medication_logs")
         .select("*")
         .eq("medication_id", med.id)
         .eq("date", date)
+        .eq("time", time)
         .maybeSingle();
     if (readError) throw readError;
     if (before && before.taken === taken) return before;
@@ -151,11 +148,12 @@ export async function recordDose(
                 {
                     medication_id: med.id,
                     date,
+                    time,
                     taken,
                     taken_at: taken ? at.toISOString() : null,
                     marked_by: who.user.id,
                 },
-                { onConflict: "medication_id,date" },
+                { onConflict: "medication_id,date,time" },
             )
             .select()
             .single();
@@ -170,7 +168,7 @@ export async function recordDose(
         }),
     );
 
-    if (date === toLocalDateString()) {
+    if (toLocalDateString(at) === toLocalDateString()) {
         const name = await receiverName(who);
         const self = who.access === "receiver";
         const caregivers = await circleCaregiverIds(who.relationship.id, who.user.id);
@@ -182,12 +180,15 @@ export async function recordDose(
                     ? `${name} took ${med.name} at ${clock(at)}.`
                     : `${who.user.name} marked ${name}'s ${med.name} as taken.`,
             });
-            if (typeof med.refill_days_left === "number" && med.refill_days_left <= 3) {
+            const left = await suppliedDays(med.id);
+            if (left !== null && left <= LOW_SUPPLY_DAYS) {
                 await notify(await circleCaregiverIds(who.relationship.id), {
                     type: "refill_warning",
                     title: "Refill needed soon",
-                    body: `${med.name} has ${med.refill_days_left} ${med.refill_days_left === 1 ? "day" : "days"} of supply left for ${name}.`,
-                    once: `refill:${med.id}:${date}`,
+                    body: left === 0
+                        ? `${name} has no ${med.name} left for the next day.`
+                        : `${med.name} has ${left} ${left === 1 ? "day" : "days"} of supply left for ${name}.`,
+                    once: `refill:${med.id}:${toLocalDateString(at)}`,
                 });
             }
         } else if (before?.taken) {
@@ -203,26 +204,43 @@ export async function recordDose(
     return log;
 }
 
-/** How many minutes late today's dose is, or null when it isn't late enough to tell anyone. */
-function minutesLate(med: any, now: Date): number | null {
-    const [h, m] = dueTime(med).split(":").map(Number);
-    const due = h * 60 + m;
-    const late = minutesOf(now) - due;
-    if (med.is_active === false || late < MISSED_AFTER_MIN) return null;
-    // Added today after its time: the first dose is tomorrow.
-    const added = new Date(med.created_at);
-    if (toLocalDateString(added) === toLocalDateString(now) && minutesOf(added) > due) return null;
-    return late;
+interface LateDose {
+    date: string;
+    time: string;
+}
+const doseKey = (medicationId: string, d: LateDose) => `${medicationId}:${d.date}:${d.time.slice(0, 5)}`;
+
+/** The doses that are late enough to tell someone, last night's included, whether they are taken or not. */
+function lateDoses(med: any, now: Date): LateDose[] {
+    if (med.is_active === false) return [];
+    const today = toLocalDateString(now);
+    return [addDays(today, -1), today]
+        .flatMap((date) => dosesOn(med, date).map((time) => ({ date, time })))
+        .filter((d) => {
+            const minutes = (now.getTime() - momentOf(d.date, d.time)) / 60_000;
+            return minutes >= MISSED_AFTER_MIN && minutes < WINDOW_MIN;
+        });
 }
 
 /** Tells every caregiver about a late dose, once however often this is called. */
-async function tellMissed(med: any, name: string, late: number, now: Date) {
+async function tellMissed(med: any, name: string, dose: LateDose) {
     await notify(await circleCaregiverIds(med.care_relationship_id), {
         type: "medication_reminder",
         title: `${med.name} not taken yet`,
-        body: `${name} has not confirmed ${med.name}${med.dosage ? ` (${med.dosage})` : ""}, due ${clock(new Date(now.getTime() - late * 60_000))}.`,
-        once: `missed:${med.id}:${toLocalDateString(now)}`,
+        body: `${name} has not confirmed ${med.name}${med.dosage ? ` (${med.dosage})` : ""}, due ${clock(new Date(momentOf(dose.date, dose.time)))}.`,
+        once: `missed:${doseKey(med.id, dose)}`,
     });
+}
+
+/** Which of these doses have a record: taken, or skipped on purpose. */
+async function recorded(medicationIds: string[], since: string): Promise<Set<string>> {
+    const { data, error } = await supabase
+        .from("medication_logs")
+        .select("medication_id, date, time")
+        .gte("date", since)
+        .in("medication_id", medicationIds);
+    if (error) throw error;
+    return new Set((data || []).map((l: any) => doseKey(l.medication_id, l)));
 }
 
 /**
@@ -231,18 +249,12 @@ async function tellMissed(med: any, name: string, late: number, now: Date) {
  */
 export async function reportMissed(who: CircleContext, medicationId: unknown, now = new Date()) {
     const med = await medicineIn(who, medicationId);
-    const late = minutesLate(med, now);
-    if (late === null) return;
-
-    const { data: log, error } = await supabase
-        .from("medication_logs")
-        .select("*")
-        .eq("medication_id", med.id)
-        .eq("date", toLocalDateString(now))
-        .maybeSingle();
-    if (error) throw error;
-    if (log) return; // taken, or skipped on purpose
-    await tellMissed(med, await receiverName(who), late, now);
+    const late = lateDoses(med, now);
+    if (!late.length) return;
+    const done = await recorded([med.id], late[0].date);
+    for (const dose of late) {
+        if (!done.has(doseKey(med.id, dose))) await tellMissed(med, await receiverName(who), dose);
+    }
 }
 
 /**
@@ -251,7 +263,7 @@ export async function reportMissed(who: CircleContext, medicationId: unknown, no
  * @returns how many doses are late and still open.
  */
 export async function checkLateDoses(now = new Date()): Promise<number> {
-    const late: { med: any; by: number }[] = [];
+    const late: { med: any; dose: LateDose }[] = [];
     for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
         const { data, error } = await supabase
             .from("medications")
@@ -261,10 +273,7 @@ export async function checkLateDoses(now = new Date()): Promise<number> {
             .order("id")
             .limit(PAGE);
         if (error) throw error;
-        for (const med of data || []) {
-            const by = minutesLate(med, now);
-            if (by !== null && by < STOP_TELLING_MIN) late.push({ med, by });
-        }
+        for (const med of data || []) late.push(...lateDoses(med, now).map((dose) => ({ med, dose })));
         if (!data || data.length < PAGE) break;
         after = data[data.length - 1].id;
     }
@@ -272,18 +281,13 @@ export async function checkLateDoses(now = new Date()): Promise<number> {
     let open = 0;
     for (let i = 0; i < late.length; i += 100) {
         const some = late.slice(i, i + 100);
-        const [logs, circles] = await Promise.all([
-            supabase
-                .from("medication_logs")
-                .select("medication_id")
-                .eq("date", toLocalDateString(now))
-                .in("medication_id", some.map((l) => l.med.id)),
+        const [done, circles] = await Promise.all([
+            recorded([...new Set(some.map((l) => l.med.id))], addDays(toLocalDateString(now), -1)),
             supabase
                 .from("care_relationships")
                 .select("id, care_receiver_id")
                 .in("id", [...new Set(some.map((l) => l.med.care_relationship_id))]),
         ]);
-        if (logs.error) throw logs.error;
         if (circles.error) throw circles.error;
         const people = await supabase
             .from("users")
@@ -291,16 +295,59 @@ export async function checkLateDoses(now = new Date()): Promise<number> {
             .in("id", (circles.data || []).map((c) => c.care_receiver_id));
         if (people.error) throw people.error;
 
-        const done = new Set((logs.data || []).map((l) => l.medication_id));
         const nameOf = new Map((people.data || []).map((p) => [p.id, p.name]));
         const receiverOf = new Map((circles.data || []).map((c) => [c.id, nameOf.get(c.care_receiver_id)]));
-        for (const { med, by } of some) {
-            if (done.has(med.id)) continue; // taken, or skipped on purpose
+        for (const { med, dose } of some) {
+            if (done.has(doseKey(med.id, dose))) continue;
             open++;
-            await tellMissed(med, receiverOf.get(med.care_relationship_id) || "Your care receiver", by, now);
+            await tellMissed(med, receiverOf.get(med.care_relationship_id) || "Your care receiver", dose);
         }
     }
     return open;
+}
+
+/** Closes today for a circle. The server counts the doses; closing again counts them again. */
+export async function closeDay(who: CircleContext, now = new Date()) {
+    const date = toLocalDateString(now);
+    const { data: meds, error } = await supabase
+        .from("medications")
+        .select("*")
+        .eq("care_relationship_id", who.relationship.id);
+    if (error) throw error;
+    const active = (meds || []).filter((m) => m.is_active !== false);
+    const { data: logs, error: logsError } = active.length
+        ? await supabase
+              .from("medication_logs")
+              .select("medication_id, date, time, taken, taken_at")
+              .eq("date", date)
+              .in("medication_id", active.map((m) => m.id))
+        : { data: [], error: null };
+    if (logsError) throw logsError;
+    const doses = active.flatMap((m) => dayDoses(m, date, (logs || []).filter((l) => l.medication_id === m.id)));
+    const taken = doses.filter((d) => d.taken).length;
+
+    const { data, error: failed } = await supabase
+        .from("day_closures")
+        .upsert(
+            {
+                care_relationship_id: who.relationship.id,
+                date,
+                closed_at: now.toISOString(),
+                all_taken: taken === doses.length,
+                total_meds: doses.length,
+                taken_count: taken,
+                closed_by: who.user.id,
+            },
+            { onConflict: "care_relationship_id,date" },
+        )
+        .select()
+        .single();
+    if (failed) throw failed;
+    logIfError(
+        "day closed timeline event",
+        await addEvent(who, "day_closed", `Day closed with ${taken}/${doses.length} taken`, now),
+    );
+    return data;
 }
 
 // ---- Check-ins and messages ----
