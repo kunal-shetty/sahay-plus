@@ -35,6 +35,7 @@ import { allDoses, doseNow, isOpen, planOf, scheduleFromRow, withDose, withRow }
 import { daysLeft, dosesOn, type Planned } from '@/lib/schedule'
 import { api, type CircleSummary } from './api'
 import { authFetch } from './auth-fetch'
+import { langOf, type Lang } from './language'
 import { toLocalDateString } from './utils'
 import { showNotification, turnOffPush } from './notifications'
 import { supabase } from './supabase-client'
@@ -72,6 +73,8 @@ export interface SahayUser {
   name: string
   role: 'caregiver' | 'care_receiver'
   care_code?: string
+  /** The language messages are shown in. */
+  language: Lang
   /** The care circle currently open (for caregivers: the selected receiver). */
   care_relationship_id?: string
   /** Your access in the open circle. */
@@ -380,6 +383,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
         name: profile.name,
         role: profile.role,
         care_code: profile.care_code || undefined,
+        language: langOf(profile.language),
         care_relationship_id: chosen?.id,
         access: chosen?.access,
         circles,
