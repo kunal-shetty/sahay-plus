@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { useSahay } from "@/lib/sahay-context";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { leaveDemo } from "@/lib/demo-mode";
 import { AuthShell } from "@/components/auth-shell";
 
 const inputClass =
@@ -42,6 +43,7 @@ export default function LoginPage() {
     const [sent, setSent] = useState(false);
 
     useEffect(() => {
+        leaveDemo(); // before anything loads
         if (new URLSearchParams(window.location.search).has("forgot")) setMode("forgot");
     }, []);
 
@@ -226,7 +228,11 @@ export default function LoginPage() {
                               : "Back to sign in"}
                     </button>
 
-                    <p className="text-center">
+                    <p className="flex flex-wrap justify-center gap-x-6 text-center">
+                        {/* A full page load, so the example starts clean */}
+                        <a href="/demo" className="inline-block py-3 text-muted-foreground hover:underline">
+                            See an example first
+                        </a>
                         <Link href="/privacy" className="inline-block py-3 text-muted-foreground hover:underline">
                             What Sahay+ keeps and who sees it
                         </Link>
