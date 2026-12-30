@@ -15,6 +15,7 @@ import {
 } from "@/lib/types";
 import { Camera, Check, Plus, Trash2, X } from "lucide-react";
 import { planOf } from "@/lib/doses";
+import type { Draft } from "@/lib/prescription";
 import { daysLeft, timesOf } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { PillIcon } from "@/components/pill-visualizer";
@@ -43,13 +44,16 @@ const choiceClass = (selected: boolean) =>
 interface MedicationFormProps {
   /** Left out when adding a new medicine. */
   medication?: Medication | null;
-  onClose: () => void;
+  /** What was read from a prescription, to check and complete. */
+  draft?: Draft;
+  /** @param saved - True when they saved, false when they went back. */
+  onClose: (saved?: boolean) => void;
 }
 
 /** One half of the form: a card on a desktop, plain on a phone. */
 const column = "space-y-6 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-6";
 
-export function MedicationForm({ medication, onClose }: MedicationFormProps) {
+export function MedicationForm({ medication, draft, onClose }: MedicationFormProps) {
   const {
     addMedication,
     updateMedication,
@@ -58,15 +62,17 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
   const isEditing = !!medication;
   const localMeta = medication ? getLocalMedMeta(medication.id, medication.name) : null;
 
-  const [name, setName] = useState(medication?.name || "");
-  const [dosage, setDosage] = useState(medication?.dosage || "");
+  const [name, setName] = useState(medication?.name || draft?.name || "");
+  const [dosage, setDosage] = useState(medication?.dosage || draft?.dosage || "");
   const saved = medication ? planOf(medication) : null;
-  const [times, setTimes] = useState<string[]>(saved ? timesOf(saved) : ["08:00"]);
-  const [weekdays, setWeekdays] = useState<number[]>(saved?.weekdays?.length ? saved.weekdays : EVERY_DAY);
+  const [times, setTimes] = useState<string[]>(saved ? timesOf(saved) : draft ? (draft.times.length ? draft.times : [""]) : ["08:00"]);
+  const [weekdays, setWeekdays] = useState<number[]>(
+    saved?.weekdays?.length ? saved.weekdays : draft && !draft.everyDay ? [] : EVERY_DAY,
+  );
   const [startDate, setStartDate] = useState(saved?.start_date || "");
-  const [endDate, setEndDate] = useState(saved?.end_date || "");
+  const [endDate, setEndDate] = useState(saved?.end_date || draft?.endDate || "");
   const [stock, setStock] = useState(saved?.stock != null ? String(saved.stock) : "");
-  const [perDose, setPerDose] = useState(String(saved?.per_dose ?? 1));
+  const [perDose, setPerDose] = useState(String(saved?.per_dose ?? draft?.perDose ?? 1));
   const [notes, setNotes] = useState(medication?.notes || "");
   const [simpleExplanation, setSimpleExplanation] = useState(
     medication?.simpleExplanation || localMeta?.simpleExplanation || ""
@@ -82,7 +88,7 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
   );
   const [foodInstruction, setFoodInstruction] = useState<FoodInstruction | undefined>(
     // Left empty until someone chooses: it is shown to the care receiver and the doctor.
-    medication?.foodInstruction || localMeta?.foodInstruction,
+    medication?.foodInstruction || localMeta?.foodInstruction || draft?.food,
   );
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -168,7 +174,7 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
     };
     if (medication) updateMedication(medication.id, values);
     else addMedication(values);
-    onClose();
+    onClose(true);
   };
 
   /**
@@ -186,13 +192,24 @@ export function MedicationForm({ medication, onClose }: MedicationFormProps) {
       {/* Header */}
       <div className="border-b border-border py-4">
         <div className={cn(pageWidth, "px-6 lg:px-8")}>
-          <PageHeader title={isEditing ? "Edit medication" : "Add medication"} onBack={onClose} />
+          <PageHeader title={isEditing ? "Edit medication" : draft ? "Check with the paper" : "Add medication"} onBack={() => onClose()} />
         </div>
       </div>
 
       {/* Form content */}
       <div className="flex-1 overflow-y-auto py-6 lg:py-8">
         <div className={cn(pageWidth, "grid grid-cols-1 items-start gap-6 px-6 lg:grid-cols-2 lg:px-8")}>
+          {draft && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 p-4 lg:col-span-2">
+              <p className="font-semibold">Read from the photo: {draft.written}</p>
+              {draft.check.map((line) => (
+                <p key={line} className="mt-1 font-medium">{line}</p>
+              ))}
+              <p className="mt-1 text-sm">
+                Compare the name, dose, times and last day with the prescription. Reading by computer makes mistakes.
+              </p>
+            </div>
+          )}
           <div className={column}>
             {/* Medication name */}
             <div>
