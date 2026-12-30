@@ -4,10 +4,12 @@
  * @file page.tsx
  * @description Sign in / create account for Sahay+.
  * Sign in: email + password, checked by Supabase Auth.
+ * Forgot password: emails a link to /reset-password.
  * Create account: name, email and password, always as a caregiver.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Mail,
   User,
@@ -16,6 +18,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { useSahay } from "@/lib/sahay-context";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -29,13 +32,18 @@ const inputClass =
 export default function LoginPage() {
     const { signIn, signUp } = useSahay();
     const router = useRouter();
-    const [mode, setMode] = useState<"signin" | "signup">("signin");
+    const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [name, setName] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
+    const [sent, setSent] = useState(false);
+
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).has("forgot")) setMode("forgot");
+    }, []);
 
     const canSignIn = email.trim() && password;
     const canSignUp = email.trim() && password.length >= 8 && name.trim();
@@ -53,7 +61,25 @@ export default function LoginPage() {
         }
     };
 
+    const sendLink = async () => {
+        if (!email.trim() || isLoading) return;
+        setIsLoading(true);
+        setError("");
+        try {
+            await api.auth.forgotPassword(email.trim());
+            setSent(true);
+        } catch (err: any) {
+            setError(err?.message || "Something went wrong. Please try again.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const handleSubmit = () => {
+        if (mode === "forgot") {
+            sendLink();
+            return;
+        }
         if (mode === "signin") {
             if (!canSignIn || isLoading) return;
             run(() => signIn(email, password));
@@ -65,7 +91,8 @@ export default function LoginPage() {
         }
     };
 
-    const switchMode = (next: "signin" | "signup") => {
+    const switchMode = (next: "signin" | "signup" | "forgot") => {
+        setSent(false);
         setMode(next);
         setError("");
     };
@@ -78,7 +105,7 @@ export default function LoginPage() {
                 <img src="/art/logo.svg" alt="" className="mb-3 h-16 w-16" />
                 <h1 className="text-3xl font-extrabold">Welcome to Sahay+</h1>
                 <p className="mb-8 mt-1 text-lg text-muted-foreground">
-                    {mode === "signin" ? "Sign in to continue" : "Create your caregiver account"}
+                    {mode === "signin" ? "Sign in to continue" : mode === "signup" ? "Create your caregiver account" : "We'll email you a link to choose a new password"}
                 </p>
 
                 <form
@@ -126,7 +153,7 @@ export default function LoginPage() {
                         />
                     </div>
 
-                    <div>
+                    {mode !== "forgot" && <div>
                         <div className="relative">
                             <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                             <input
@@ -154,21 +181,37 @@ export default function LoginPage() {
                                 At least 8 characters
                             </p>
                         )}
-                    </div>
+                    </div>}
 
                     <button
                         type="submit"
-                        disabled={(mode === "signin" ? !canSignIn : !canSignUp) || isLoading}
+                        disabled={(mode === "signin" ? !canSignIn : mode === "signup" ? !canSignUp : !email.trim()) || isLoading}
                         className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-lg font-semibold text-primary-foreground transition-colors touch-manipulation hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                         {isLoading && <Loader2 className="w-5 h-5 animate-spin" />}
-                        {mode === "signin" ? "Sign in" : "Create account"}
+                        {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : sent ? "Send it again" : "Send the link"}
                     </button>
 
                     {error && (
                         <p role="alert" className="text-base font-medium text-destructive">
                             {error}
                         </p>
+                    )}
+
+                    {sent && (
+                        <p role="status" className="text-base font-medium">
+                            If there is an account with that email, a link is on its way. Look in spam too.
+                        </p>
+                    )}
+
+                    {mode === "signin" && (
+                        <button
+                            type="button"
+                            onClick={() => switchMode("forgot")}
+                            className="min-h-12 w-full rounded-lg text-lg font-medium text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            Forgot your password?
+                        </button>
                     )}
 
                     <button
@@ -178,8 +221,16 @@ export default function LoginPage() {
                     >
                         {mode === "signin"
                             ? "New to Sahay+? Create an account"
-                            : "Already have an account? Sign in"}
+                            : mode === "signup"
+                              ? "Already have an account? Sign in"
+                              : "Back to sign in"}
                     </button>
+
+                    <p className="text-center">
+                        <Link href="/privacy" className="inline-block py-3 text-muted-foreground hover:underline">
+                            What Sahay+ keeps and who sees it
+                        </Link>
+                    </p>
                 </form>
         </AuthShell>
     );
