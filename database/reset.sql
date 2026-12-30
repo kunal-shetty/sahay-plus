@@ -48,6 +48,7 @@ drop function if exists public.is_in_relationship_for_med(uuid) cascade;
 drop function if exists public.handle_new_user() cascade;
 
 -- 4. Drop tables in FK-safe order (children first, parents last)
+drop table if exists public.calls                cascade;
 drop table if exists public.push_devices         cascade;
 drop table if exists public.notifications        cascade;
 drop table if exists public.safety_checks        cascade;
