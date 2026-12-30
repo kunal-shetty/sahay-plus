@@ -14,7 +14,7 @@ interface VoiceInputProps {
 
 /**
  * MediaRecorder container/codec preferences, in order of preference.
- * Whisper infers the audio format from the container header, so the recorded
+ * The server infers the audio format from the container header, so the recorded
  * blob must keep the codec the browser actually produced (webm/ogg/mp4) —
  * relabelling it as `audio/wav` makes the upload unreadable.
  */
@@ -38,7 +38,7 @@ function pickMimeType(): string | undefined {
 }
 
 /**
- * Maps a recording MIME type to a file extension Whisper accepts.
+ * Maps a recording MIME type to a file extension the server accepts.
  * @param {string} mimeType - The MIME type of the recorded blob.
  * @returns {string} The matching file extension (without the dot).
  */
@@ -135,7 +135,7 @@ export function VoiceInput({ className }: VoiceInputProps) {
     setMessage("Working out what you said");
 
     try {
-      // 1. Transcribe using Groq Whisper, keeping the real container/extension.
+      // 1. Turn it into text, keeping the real container/extension.
       const formData = new FormData();
       formData.append("file", blob, `recording.${extension}`);
 
