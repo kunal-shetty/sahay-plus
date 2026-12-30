@@ -3,14 +3,13 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useSahay } from "@/lib/sahay-context";
 import {
-  type TimeOfDay,
   type Medication,
-  timeOfDayLabels,
   formatTime12h,
   describeEvent,
 } from "@/lib/types";
 import {
   Sun,
+  Sunset,
   Cloud,
   Moon,
   Plus,
@@ -25,7 +24,9 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { allDoses, slotLabels, whenText } from "@/lib/doses";
 import { getOverdueMeds, type OverdueMedInfo } from "@/lib/overdue-utils";
+import { slotOf, type Slot } from "@/lib/schedule";
 import { cn, toLocalDateString, SHOW_DEMO_TOOLS } from "@/lib/utils";
 import { useRoleGuard } from "@/hooks/use-role-guard";
 import {
@@ -155,7 +156,7 @@ export default function DashboardPage() {
 
   const overdueMeds: OverdueMedInfo[] = useMemo(() => {
     const detected = getOverdueMeds(data.medications).filter(
-      (item) => acknowledgedOverdueMeds[item.medication.id] !== todayStr
+      (item) => acknowledgedOverdueMeds[item.key] !== todayStr
     );
     if (detected.length === 0 && simulateOverdue) {
       if (acknowledgedOverdueMeds["simulated_overdue_pill"] !== todayStr) {
@@ -170,7 +171,8 @@ export default function DashboardPage() {
               taken: false,
               lastUpdated: new Date().toISOString(),
             },
-            scheduledMinutes: 8 * 60,
+            dose: { date: todayStr, time: "08:00", taken: false, skipped: false, taken_at: null },
+            key: "simulated_overdue_pill",
             scheduledTimeFormatted: "8:00 AM",
             delayMinutes: 45,
             delayFormatted: "45m late",
@@ -186,7 +188,7 @@ export default function DashboardPage() {
     const careReceiverName = data.careReceiver?.name || "there";
     const text = `Hi ${careReceiverName}, gentle reminder to take your ${medName} (${item.medication.dosage}) when you can.`;
     await sendMessage(text, true);
-    setSentReminders((prev) => ({ ...prev, [item.medication.id]: true }));
+    setSentReminders((prev) => ({ ...prev, [item.key]: true }));
   };
 
   const handleDismissOverdueAlert = () => {
@@ -194,7 +196,7 @@ export default function DashboardPage() {
     setAcknowledgedOverdueMeds((prev) => {
       const updated = { ...prev };
       overdueMeds.forEach((item) => {
-        updated[item.medication.id] = todayStr;
+        updated[item.key] = todayStr;
       });
       updated["simulated_overdue_pill"] = todayStr;
       try {
@@ -206,25 +208,22 @@ export default function DashboardPage() {
     });
   };
 
-  const groupedMeds: Record<TimeOfDay, Medication[]> = useMemo(() => {
-    const grouped: Record<TimeOfDay, Medication[]> = {
-      morning: [],
-      afternoon: [],
-      evening: [],
-    };
-    data.medications.forEach((med) => {
-      if (grouped[med.timeOfDay]) {
-        grouped[med.timeOfDay].push(med);
-      }
-    });
-    return grouped;
-  }, [data.medications]);
-
-  const timeIcons: Record<TimeOfDay, any> = {
-    morning: Sun,
-    afternoon: Cloud,
-    evening: Moon,
-  };
+  const doses = useMemo(() => allDoses(data.medications), [data.medications]);
+  /** Last night's doses that are still open come first, then the parts of today. */
+  const doseGroups = useMemo(
+    () =>
+      [
+        { id: "last-night", label: "Last night", icon: Moon, items: doses.filter((d) => d.dose.date < todayStr) },
+        ...(Object.keys(slotLabels) as Slot[]).map((slot) => ({
+          id: slot,
+          label: slotLabels[slot],
+          icon: { morning: Sun, afternoon: Cloud, evening: Sunset, night: Moon }[slot],
+          items: doses.filter((d) => d.dose.date >= todayStr && slotOf(d.dose.time) === slot),
+        })),
+      ].filter((g) => g.items.length > 0),
+    [doses, todayStr],
+  );
+  const notToday = data.medications.filter((m) => !doses.some((d) => d.med.id === m.id));
 
   if (!isAllowed || isLoading || isDataLoading) {
     return (
@@ -255,12 +254,12 @@ export default function DashboardPage() {
     );
 
   const receiverName = data.careReceiver?.name || "Your care receiver";
-  const takenCount = data.medications.filter((m) => m.taken).length;
+  const takenCount = doses.filter((d) => d.dose.taken).length;
   const lowSupply = data.medications.filter(
     (m) => m.refillDaysLeft !== undefined && m.refillDaysLeft <= 3,
   );
   const firstOverdue = overdueMeds[0];
-  const reminderSent = !!firstOverdue && !!sentReminders[firstOverdue.medication.id];
+  const reminderSent = !!firstOverdue && !!sentReminders[firstOverdue.key];
 
   return (
     <CaregiverLayout>
@@ -462,7 +461,7 @@ export default function DashboardPage() {
               <div className="flex items-baseline justify-between gap-4 px-5 pb-4 pt-5 md:px-6">
                 <h2 className="text-lg font-semibold">Today&apos;s medicines</h2>
                 <p className="tabular-nums text-muted-foreground">
-                  {takenCount} of {data.medications.length} taken
+                  {takenCount} of {doses.length} taken
                 </p>
               </div>
 
@@ -474,39 +473,36 @@ export default function DashboardPage() {
                 </p>
               )}
 
-              {(Object.keys(timeOfDayLabels) as TimeOfDay[]).map((time) => {
-                const meds = groupedMeds[time];
-                if (meds.length === 0) return null;
-                const Icon = timeIcons[time];
+              {doseGroups.map(({ id, label, icon: Icon, items }) => {
                 return (
-                  <div key={time} className="border-t border-border px-5 py-4 md:px-6">
+                  <div key={id} className="border-t border-border px-5 py-4 md:px-6">
                     <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground">
                       <Icon className="h-4 w-4" />
-                      {timeOfDayLabels[time]}
+                      {label}
                     </h3>
                     <ul className="divide-y divide-border">
-                      {meds.map((med) => {
-                        const overdue = overdueMeds.find((o) => o.medication.id === med.id);
+                      {items.map(({ med, dose, key }) => {
+                        const overdue = overdueMeds.find((o) => o.key === key);
                         const look = getLocalMedMeta(med.id, med.name);
                         return (
-                          <li key={med.id} className="flex items-center gap-3 py-3 sm:gap-4">
+                          <li key={key} className="flex items-center gap-3 py-3 sm:gap-4">
                             <PillIcon
                               color={med.color || look?.color}
                               shape={med.shape || look?.shape}
-                              className={cn("w-12", med.taken && "opacity-40")}
+                              className={cn("w-12", dose.taken && "opacity-40")}
                             />
                             <div className="min-w-0 flex-1">
                               <p
                                 className={cn(
                                   "truncate font-semibold",
-                                  med.taken && "text-muted-foreground",
+                                  dose.taken && "text-muted-foreground",
                                 )}
                               >
                                 {med.name}
                               </p>
                               <p className="text-sm text-muted-foreground">
                                 {med.dosage}
-                                {med.time && ` · ${formatTime12h(med.time)}`}
+                                {` · ${formatTime12h(dose.time)}`}
                                 {overdue && (
                                   <span className="font-medium text-warning">
                                     {" · "}
@@ -515,15 +511,15 @@ export default function DashboardPage() {
                                 )}
                               </p>
                             </div>
-                            {med.taken ? (
+                            {dose.taken ? (
                               <span className="inline-flex items-center gap-1.5 px-3 text-sm font-medium text-success">
                                 <Check className="h-4 w-4" />
                                 Taken
                               </span>
                             ) : (
                               <button
-                                onClick={() => markMedicationTaken(med.id, true)}
-                                aria-label={`Mark ${med.name} as taken`}
+                                onClick={() => markMedicationTaken(med.id, true, dose)}
+                                aria-label={`Mark ${med.name} at ${formatTime12h(dose.time)} as taken`}
                                 className={quietButton}
                               >
                                 Mark taken
@@ -545,6 +541,33 @@ export default function DashboardPage() {
                   </div>
                 );
               })}
+
+              {notToday.length > 0 && (
+                <div className="border-t border-border px-5 py-4 md:px-6">
+                  <h3 className="mb-2 text-sm font-medium text-muted-foreground">Not today</h3>
+                  <ul className="divide-y divide-border">
+                    {notToday.map((med) => (
+                      <li key={med.id} className="flex items-center gap-3 py-3 sm:gap-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold">{med.name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {med.dosage} · {whenText(med)}
+                          </p>
+                        </div>
+                        {canManage && (
+                          <button
+                            onClick={() => setEditingMed(med)}
+                            aria-label={`Edit ${med.name}`}
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="border-t border-border p-5 empty:hidden md:p-6">
                 <DailyClosure />
