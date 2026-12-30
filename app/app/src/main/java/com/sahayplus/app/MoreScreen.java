@@ -10,8 +10,10 @@ import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.json.JSONObject;
 
@@ -150,15 +152,27 @@ public class MoreScreen extends Screen {
         android.content.Context c = requireContext();
         View v = LayoutInflater.from(c).inflate(R.layout.ask_phone, null);
         TextView field = v.findViewById(R.id.phone);
+        TextView second = v.findViewById(R.id.again);
+        TextInputLayout box = v.findViewById(R.id.phoneBox), secondBox = v.findViewById(R.id.againBox);
         field.setText(number);
         MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(c).setTitle(R.string.calls).setMessage(Api.receiver() ? R.string.calls_receiver : R.string.calls_giver).setView(v)
-                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.calls_save, (d, w) -> {
-                    String typed = field.getText().toString().replaceAll("[\\s()-]", "");
-                    if (typed.matches("(\\+91|91|0)?[6-9]\\d{9}")) change("PATCH", "/api/auth/me", Json.of("phone", typed));
-                    else Ui.toast(c, Lang.s(R.string.calls_wrong));
-                });
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.calls_save, null);
         if (!number.isEmpty()) b.setNeutralButton(R.string.turn_off, (d, w) -> change("PATCH", "/api/auth/me", Json.of("phone", "")));
-        b.show();
+        AlertDialog asked = b.show();
+        asked.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x -> { // stays open until both are right
+            String one = tenDigits(field.getText()), two = tenDigits(second.getText());
+            box.setError(one.isEmpty() ? Lang.s(R.string.calls_wrong) : null);
+            secondBox.setError(one.isEmpty() || one.equals(two) ? null : Lang.s(R.string.calls_differ));
+            if (one.isEmpty() || !one.equals(two)) return;
+            asked.dismiss();
+            Ui.ask(c, Lang.s(R.string.calls_mine), Lang.s(R.string.calls_mine_about, "+91 " + one.substring(0, 5) + " " + one.substring(5)), Lang.s(R.string.calls_mine_yes),
+                    () -> change("PATCH", "/api/auth/me", Json.of("phone", one, "phone_again", two)));
+        });
+    }
+    /** An Indian mobile number without +91 or 0, or nothing. */
+    static String tenDigits(CharSequence typed) {
+        String s = typed.toString().replaceAll("[\\s()-]", "");
+        return s.matches("(\\+91|91|0)?[6-9]\\d{9}") ? s.substring(s.length() - 10) : "";
     }
     /** Where to put the file, once they have chosen. */
     private void save(Uri to) {
