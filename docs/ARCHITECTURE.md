@@ -8,7 +8,7 @@ flowchart LR
   API[Next.js API on Vercel] -->|service role| DB[(Supabase<br/>Postgres and Auth)]
   DB -.->|Realtime, read only| W
   DB -->|every minute| API
-  API -->|speech to text| G[Groq]
+  API -->|speech and translation| G[Sarvam AI]
   API -->|push| P[Firebase and Web Push]
   P -.-> R & C & W
 ```
@@ -38,6 +38,11 @@ being on.
 alarm and warning. One planned for 11:30 PM and taken after midnight still counts
 for the day it was planned. The rules are in `web/lib/schedule.ts` and, so the
 phone can work them out offline, in `Doses.java`. Change both together.
+
+**Everyone reads their own language.** A message is translated once, when it is
+sent, and the original is kept. Medicine names, doses and links never go through
+translation: if one does not come back unchanged, people see the original. The
+app's own text is translated in the code, not by a service.
 
 **One time zone.** Days and medicine times are in Indian time (Asia/Kolkata) on
 the server and in both apps, whatever the device is set to.
