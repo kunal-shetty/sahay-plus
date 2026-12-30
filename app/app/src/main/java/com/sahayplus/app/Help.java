@@ -55,8 +55,9 @@ final class Help {
             Location at = now != null ? now : last;
             if (at == null || !Api.loggedIn()) return;
             boolean old = now == null;
+            // In English, so it can be read even when it can't be translated
             Outbox.add("message", circle, "text", String.format(Locale.US, "%s https://maps.google.com/?q=%.5f,%.5f",
-                    old ? "My last known location (" + Day.clock(at.getTime()) + "):" : "I am here:", at.getLatitude(), at.getLongitude()));
+                    old ? "My last known location (" + Day.clock(at.getTime(), "en") + "):" : "I am here:", at.getLatitude(), at.getLongitude()));
         });
     }
 
