@@ -14,6 +14,7 @@ import { randomUUID } from "crypto";
 import { supabase } from "./supabase";
 import { addDays, dayDoses, daysLeft, dosesOn, momentOf, nearestDose, WINDOW_MIN } from "./schedule";
 import { APP_TIME_ZONE, toLocalDateString } from "./utils";
+import type { OpenDose } from "./calls";
 import { checkAnswered, langOf, sosAnswered } from "./language";
 import { languages, notify, others, refreshPhones } from "./push";
 import { sarvamReady } from "./sarvam";
@@ -263,9 +264,9 @@ export async function reportMissed(who: CircleContext, medicationId: unknown, no
 /**
  * The server's own look at every circle, once a minute, so a late dose is
  * noticed even when every phone is off.
- * @returns how many doses are late and still open.
+ * @returns the doses that are late and still open.
  */
-export async function checkLateDoses(now = new Date()): Promise<number> {
+export async function checkLateDoses(now = new Date()): Promise<OpenDose[]> {
     const late: { med: any; dose: LateDose }[] = [];
     for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
         const { data, error } = await supabase
@@ -281,7 +282,7 @@ export async function checkLateDoses(now = new Date()): Promise<number> {
         after = data[data.length - 1].id;
     }
 
-    let open = 0;
+    const open: OpenDose[] = [];
     for (let i = 0; i < late.length; i += 100) {
         const some = late.slice(i, i + 100);
         const [done, circles] = await Promise.all([
@@ -299,11 +300,12 @@ export async function checkLateDoses(now = new Date()): Promise<number> {
         if (people.error) throw people.error;
 
         const nameOf = new Map((people.data || []).map((p) => [p.id, p.name]));
-        const receiverOf = new Map((circles.data || []).map((c) => [c.id, nameOf.get(c.care_receiver_id)]));
+        const receiverOf = new Map((circles.data || []).map((c) => [c.id, c.care_receiver_id]));
         for (const { med, dose } of some) {
             if (done.has(doseKey(med.id, dose))) continue;
-            open++;
-            await tellMissed(med, receiverOf.get(med.care_relationship_id) || "Your care receiver", dose);
+            const receiver = receiverOf.get(med.care_relationship_id);
+            open.push({ circle: med.care_relationship_id, receiver, ...dose });
+            await tellMissed(med, nameOf.get(receiver) || "Your care receiver", dose);
         }
     }
     return open;
