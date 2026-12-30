@@ -77,6 +77,10 @@ export interface SahayUser {
   language: Lang
   /** Agreed to what Sahay+ keeps (lib/consent.ts). Nothing loads before that. */
   consented: boolean
+  /** Your number for backup calls, if you want them. */
+  phone?: string
+  /** Backup calls are set up on the server. */
+  callsReady: boolean
   /** The care circle currently open (for caregivers: the selected receiver). */
   care_relationship_id?: string
   /** Your access in the open circle. */
@@ -364,7 +368,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
     const { data: sessionData } = await supabase.auth.getSession()
     if (!sessionData.session) return
 
-    const { user: profile, circles } = await api.auth.me()
+    const { user: profile, circles, calls } = await api.auth.me()
     if (!profile || (profile.role !== 'caregiver' && profile.role !== 'care_receiver')) {
       return
     }
@@ -387,6 +391,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
         care_code: profile.care_code || undefined,
         language: langOf(profile.language),
         consented: !!profile.consent_version,
+        phone: profile.phone || undefined,
+        callsReady: !!calls,
         care_relationship_id: chosen?.id,
         access: chosen?.access,
         circles,
