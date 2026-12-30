@@ -235,13 +235,21 @@
     <string name="consent_agree">मी सहमत आहे</string>
     <string name="consent_leave">आत्ता नाही, साइन आउट करा</string>
     <string name="consent_title_1">Sahay+ काय ठेवते</string>
-    <string name="consent_text_1">तुमचे नाव आणि ईमेल, औषधे आणि ती कधी घेतली, तब्येत कशी आहे, नोंदी, संदेश, संपर्क आणि SOS. तुम्ही परवानगी दिली तरच SOS सोबत ठिकाण पाठवले जाते.</string>
+    <string name="consent_text_1">तुमचे नाव, ईमेल आणि फोन नंबर (तुम्ही दिल्यास), औषधे आणि ती कधी घेतली, तब्येत कशी आहे, नोंदी, संदेश, संपर्क आणि SOS. तुम्ही परवानगी दिली तरच SOS सोबत ठिकाण पाठवले जाते.</string>
     <string name="consent_title_2">हे कोण पाहते</string>
     <string name="consent_text_2">औषधे घेणारी व्यक्ती आणि त्यांची काळजी घेणारे लोक. आम्ही ही माहिती विकत नाही आणि जाहिरातींसाठी वापरत नाही.</string>
     <string name="consent_title_3">मदत करणाऱ्या कंपन्या</string>
-    <string name="consent_text_3">Supabase माहिती साठवते, Vercel वेबसाइट चालवते आणि Google सूचना पोहोचवते. Sarvam AI आवाजाचे लिखाणात आणि लिखाणाचे आवाजात रूपांतर करते, आणि संदेशांचे भाषांतर करते.</string>
+    <string name="consent_text_3">Supabase माहिती साठवते, Vercel वेबसाइट चालवते आणि Google सूचना पोहोचवते. Sarvam AI आवाजाचे लिखाणात आणि लिखाणाचे आवाजात रूपांतर करते, संदेशांचे भाषांतर करते, गरज पडल्यास फोन करते आणि औषधाच्या चिठ्ठीचा फोटो वाचते. ते हे फोटो 45 दिवसांपर्यंत ठेवू शकते.</string>
     <string name="consent_title_4">तुम्ही निर्णय बदलू शकता</string>
     <string name="consent_text_4">सेटिंग्जमध्ये कधीही तुमची माहिती डाउनलोड करा किंवा खाते हटवा.</string>
     <string name="consent_title_5">हे डॉक्टर नाही</string>
     <string name="consent_text_5">Sahay+ आठवण करून देते आणि माहिती देते. ते वैद्यकीय सल्ला देत नाही. आणीबाणीत 112 वर कॉल करा.</string>
+
+    <!-- Backup calls -->
+    <string name="calls">अलर्ट चुकल्यास फोन कॉल</string>
+    <string name="calls_receiver">30 मिनिटांनंतरही औषधाची नोंद झाली नाही, तर एक ऑटोमॅटिक आवाज तुम्हाला फोन करेल. दर महिन्याला कॉलची मर्यादा आहे, म्हणून अलार्मकडेच लक्ष द्या.</string>
+    <string name="calls_giver">एक मिनिट कोणीही SOS ला उत्तर दिले नाही, तर एक ऑटोमॅटिक आवाज तुम्हाला फोन करेल. दर महिन्याला कॉलची मर्यादा आहे, म्हणून सूचना चालू ठेवा.</string>
+    <string name="calls_phone">तुमचा मोबाइल नंबर</string>
+    <string name="calls_wrong">कृपया दहा अंकी मोबाइल नंबर टाका.</string>
+    <string name="calls_save">सेव्ह करा</string>
 </resources>
