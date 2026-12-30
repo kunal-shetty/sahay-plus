@@ -24,7 +24,11 @@ public abstract class Screen extends Fragment {
 
     MainActivity host() { return (MainActivity) requireActivity(); }
     <T extends View> T find(int id) { return root.findViewById(id); }
-    void tap(int id, Runnable r) { find(id).setOnClickListener(v -> r.run()); }
+    void tap(int id, Runnable r) {
+        View v = find(id);
+        v.setOnClickListener(x -> r.run());
+        Ui.button(v);
+    }
 
     @Override public final void onViewCreated(@NonNull View v, @Nullable Bundle saved) {
         root = v;
