@@ -253,4 +253,9 @@
     <string name="calls_phone">Your mobile number</string>
     <string name="calls_wrong">Please enter a mobile number with ten digits.</string>
     <string name="calls_save">Save</string>
+    <string name="calls_again">The same number again</string>
+    <string name="calls_differ">The two numbers are not the same.</string>
+    <string name="calls_mine">Is this your own phone?</string>
+    <string name="calls_mine_about">%1$s\n\nAn automated voice will call this number. If it is wrong, a stranger is called.</string>
+    <string name="calls_mine_yes">Yes, it is mine</string>
 </resources>
