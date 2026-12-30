@@ -7,14 +7,11 @@ import java.util.List;
 
 /** Keeps the saved copies right without the server. The server's answer replaces them when the phone is back online. */
 final class Offline {
-    /** Moves a saved home on to a new day: nothing has been taken yet. */
+    /** Moves a saved home on to a new day. Its doses need nothing: each is recorded under its own date. */
     static boolean today(JSONObject home, String today) {
         if (Json.str(home, "date").equals(today)) return false;
         Json.put(home, "date", today);
-        for (JSONObject c : Json.list(home, "circles")) {
-            Json.put(c, "wellness", null);
-            for (JSONObject m : Json.list(c, "medicines")) dose(m, false, false, null);
-        }
+        for (JSONObject c : Json.list(home, "circles")) Json.put(c, "wellness", null);
         return true;
     }
 
@@ -27,10 +24,7 @@ final class Offline {
         switch (Json.str(op, "kind")) {
             case "dose": {
                 JSONObject m = Json.byId(Json.list(c, "medicines"), Json.str(op, "medication_id"));
-                if (m == null || !today) return;
-                if (op.optBoolean("taken")) dose(m, true, false, at);
-                else if (op.optBoolean("undo") || m.optBoolean("taken")) dose(m, false, false, null);
-                else dose(m, false, true, null);
+                if (m != null) dose(c, m, op, at);
                 break;
             }
             case "wellness": if (today) Json.put(c, "wellness", Json.of("level", Json.str(op, "level"), "note", Json.str(op, "note"), "at", at)); break;
@@ -43,10 +37,19 @@ final class Offline {
             default:
         }
     }
-    private static void dose(JSONObject m, boolean taken, boolean skipped, String at) {
-        Json.put(m, "taken", taken);
-        Json.put(m, "skipped", skipped);
-        Json.put(m, "taken_at", at);
+    private static void dose(JSONObject c, JSONObject m, JSONObject op, String at) {
+        String id = Json.str(m, "id"), date = Json.str(op, "date"), time = Json.str(op, "time");
+        if (date.isEmpty() || time.isEmpty()) { // still waiting from an older version, which knew one dose a day
+            date = Day.of(Day.ms(at)).toString();
+            time = Doses.times(m).get(0);
+        }
+        JSONObject before = Doses.log(c, id, date, time);
+        List<JSONObject> logs = Json.list(c, "logs");
+        logs.remove(before);
+        boolean taken = op.optBoolean("taken");
+        if (taken || !op.optBoolean("undo") && (before == null || !before.optBoolean("taken")))
+            logs.add(Json.of("medicine", id, "date", date, "time", time, "taken", taken, "taken_at", taken ? at : null));
+        Json.put(c, "logs", new JSONArray(logs));
     }
 
     /** Puts a message on top of a saved conversation, newest first like the server's. */
