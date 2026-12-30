@@ -710,5 +710,21 @@ create trigger trg_logs_stock after insert or update or delete on public.medicat
 for each row execute function public.tg_count_stock();
 
 -- =============================================================================
+-- LANGUAGES  (same as languages.sql)
+-- =============================================================================
+-- >>> languages
+alter table public.users
+  add column if not exists language text not null default 'en';
+alter table public.users drop constraint if exists users_language_ck;
+alter table public.users
+  add constraint users_language_ck check (language in ('en', 'hi', 'mr'));
+
+-- What a message says in the other languages of the circle: {"hi": "…"}.
+-- `text` always stays exactly as it was written.
+alter table public.messages
+  add column if not exists translations jsonb not null default '{}';
+-- <<< languages
+
+-- =============================================================================
 -- DONE
 -- =============================================================================
