@@ -367,7 +367,7 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | POST | `/auth/register` | Create account (email, password, name, role); rate-limited |
 | POST | `/auth/session` | Android: `login`, `refresh` and `logout`; rate-limited |
 | GET | `/auth/me` | Current user and all their care circles |
-| PATCH | `/auth/me` | Change the person's `language` or `phone` for calls, or record their `consent` |
+| PATCH | `/auth/me` | Change the person's `language`, or `phone` for calls (with the same number in `phone_again`), or record their `consent` |
 | DELETE | `/auth/me` | Delete the account; needs the `password` |
 | GET | `/auth/export` | Everything kept about the person, as a file |
 | POST | `/auth/password` | Email a password reset link. Same answer for an unknown address; rate-limited |
