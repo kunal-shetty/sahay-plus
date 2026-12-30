@@ -34,6 +34,6 @@ The newest version on `main` is the one that gets fixes.
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `VAPID_PUBLIC_KEY` | Yes |
 | Firebase app values in the Android build | Yes, they identify the app |
 | `SUPABASE_SERVICE_ROLE_KEY` | **No.** It skips every database rule |
-| `GROQ_API_KEY`, `VAPID_PRIVATE_KEY`, `FIREBASE_SERVICE_ACCOUNT` | **No** |
+| `SARVAM_API_KEY`, `VAPID_PRIVATE_KEY`, `FIREBASE_SERVICE_ACCOUNT` | **No** |
 
 If a secret key leaks, replace it at its provider first, then redeploy.
