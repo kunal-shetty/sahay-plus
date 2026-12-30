@@ -91,7 +91,7 @@ final class Outbox {
         try {
             line.submit(() -> { send(); return null; }).get();
         } catch (ExecutionException e) {
-            throw e.getCause() instanceof Api.Failure ? (Api.Failure) e.getCause() : new Api.Failure(-1, "Something went wrong. Try again.");
+            throw e.getCause() instanceof Api.Failure ? (Api.Failure) e.getCause() : new Api.Failure(-1, Lang.s(R.string.went_wrong));
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
     private static void send() throws Api.Failure {
@@ -99,17 +99,17 @@ final class Outbox {
             List<JSONObject> batch = all.subList(0, Math.min(BATCH, all.size()));
             JSONObject answer = Api.json("POST", "/api/sync", Json.of("items", new JSONArray(batch)));
             int done = answer.optInt("done");
-            if (done <= 0) throw new Api.Failure(-1, "Something went wrong. Try again.");
+            if (done <= 0) throw new Api.Failure(-1, Lang.s(R.string.went_wrong));
             List<JSONObject> no = Json.list(answer, "refused");
             synchronized (waiting) {
                 waiting.removeAll(batch.subList(0, Math.min(done, batch.size()))); // JSON objects only equal themselves
-                for (JSONObject r : no) refused.put(Json.str(r, "id"), Json.str(r, "error"));
+                for (JSONObject r : no) refused.put(Json.str(r, "id"), Lang.refusal(Json.str(r, "error")));
             }
             sent++;
             save();
             Api.main.post(() -> {
                 Api.onChange.run();
-                if (!no.isEmpty()) onRefused.on(Json.str(no.get(0), "error"));
+                if (!no.isEmpty()) onRefused.on(Lang.refusal(Json.str(no.get(0), "error")));
             });
         }
     }
