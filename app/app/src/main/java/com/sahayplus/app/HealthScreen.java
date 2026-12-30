@@ -22,7 +22,7 @@ public class HealthScreen extends Screen {
             Ui.row(list, i.ok ? R.drawable.ic_check : R.drawable.ic_alert, i.ok ? Ui.Tint.MINT : Ui.Tint.ROSE, i.title, i.ok ? Lang.s(R.string.health_ok) : i.bad, i.ok ? null : Lang.s(R.string.health_fix), () -> fix(i));
         }
         android.content.Intent[] maker = Health.maker();
-        if (maker != null) Ui.row(list, R.drawable.ic_settings, Ui.Tint.SUN, Lang.s(R.string.health_maker), Lang.s(R.string.health_maker_about), Lang.s(R.string.health_open), () -> Health.open(requireContext(), maker));
+        if (maker != null) Ui.row(list, R.drawable.ic_settings, Ui.Tint.SUN, Lang.s(R.string.health_maker), Lang.s(Health.vivo() ? R.string.health_vivo : R.string.health_maker_about), Lang.s(R.string.health_open), () -> Health.open(requireContext(), maker));
         this.<TextView>find(R.id.text).setText(bad == 0 ? Lang.s(R.string.health_good) : Lang.s(R.string.health_bad, bad));
         long at = Alarms.tested();
         this.<TextView>find(R.id.tested).setText(at == 0 ? Lang.s(R.string.health_test_about) : Lang.s(R.string.health_tested, Day.when(at)));
