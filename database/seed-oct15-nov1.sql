@@ -305,4 +305,8 @@ insert into public.notifications (user_id, type, title, body, created_at, sent_a
   ('a145aa99-d6a4-4981-9582-f481d3226236', 'safety_alert', 'Safety check', 'Harsh reported not feeling great. A safety check was sent.', '2026-10-22 11:00:00+05:30', '2026-10-22 11:00:00+05:30'),
   ('a145aa99-d6a4-4981-9582-f481d3226236', 'safety_alert', 'Harsh is okay', 'Harsh responded to the safety check: I''m fine.', '2026-10-22 11:44:02+05:30', '2026-10-22 11:44:02+05:30');
 
+-- What is left after these doses (one tablet each).
+update public.medications set stock = refill_days_left
+where care_relationship_id = '6bf08cde-e688-4991-8609-ae77bbeaf981';
+
 commit;
