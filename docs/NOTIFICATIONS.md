@@ -9,7 +9,7 @@ itself, so it needs neither push nor a connection.
 
 Late doses are noticed in three places, and caregivers are still told only once:
 the receiver's phone and the server at 15 minutes, and a caregiver's phone at 30.
-The server's check needs `database/cron.sql`, see
+The server's check needs `database/setup.sql`, see
 [Deployment](DEPLOYMENT.md#the-check-for-late-doses).
 
 ## Who is told
