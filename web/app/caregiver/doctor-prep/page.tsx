@@ -5,12 +5,11 @@ import { Check, Copy, Mail, MessageCircle, Printer } from "lucide-react";
 import { useSahay } from "@/lib/sahay-context";
 import {
   foodInstructionLabels,
-  formatTime12h,
-  timeOfDayLabels,
   type Medication,
-  type TimeOfDay,
   type WellnessLevel,
 } from "@/lib/types";
+import { slotLabels, slotsOf, whenText } from "@/lib/doses";
+import { type Slot } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import {
   card,
@@ -36,11 +35,6 @@ const NO_CHANGES =
 
 const formatDay = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-
-function describeSchedule(med: Medication) {
-  const slot = timeOfDayLabels[med.timeOfDay];
-  return med.time ? `${formatTime12h(med.time)}, ${slot.toLowerCase()}` : slot;
-}
 
 /**
  * A summary to hand to a doctor. Everything on it comes from what was recorded
@@ -113,13 +107,13 @@ export default function DoctorPrepPage() {
     }));
 
   const usesDefaultFood = data.medications.some((m) => m.foodInstruction === "after_meal");
-  const slotCounts = (Object.keys(timeOfDayLabels) as TimeOfDay[])
+  const slotCounts = (Object.keys(slotLabels) as Slot[])
     .map((slot) => ({
       slot,
-      count: data.medications.filter((m) => m.timeOfDay === slot).length,
+      count: data.medications.filter((m) => slotsOf(m).includes(slot)).length,
     }))
     .filter(({ count }) => count > 0)
-    .map(({ slot, count }) => `${count} ${timeOfDayLabels[slot].toLowerCase()}`)
+    .map(({ slot, count }) => `${count} ${slotLabels[slot].toLowerCase()}`)
     .join(", ");
 
   const foodLabel = (med: Medication) =>
@@ -141,7 +135,7 @@ export default function DoctorPrepPage() {
       bullets(
         data.medications.map(
           (m) =>
-            `${m.name}, ${m.dosage}. ${describeSchedule(m)}. Food: ${foodLabel(m).toLowerCase()}`,
+            `${m.name}, ${m.dosage}. ${whenText(m)}. Food: ${foodLabel(m).toLowerCase()}`,
         ),
         "None entered",
       ),
@@ -284,7 +278,7 @@ export default function DoctorPrepPage() {
                 <tr key={med.id}>
                   <td className="px-6 py-3 font-semibold">{med.name}</td>
                   <td className="px-3 py-3">{med.dosage}</td>
-                  <td className="px-3 py-3">{describeSchedule(med)}</td>
+                  <td className="px-3 py-3">{whenText(med)}</td>
                   <td className="px-3 py-3">{foodLabel(med)}</td>
                   <td
                     className={cn(
