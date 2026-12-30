@@ -13,7 +13,7 @@ calm and clear.
    cancelled for 10 seconds.
 6. **Say what really happened.** Don't show "sent" before it is.
 7. **Icons, not emoji.** Emoji look different on every phone.
-8. **Respect text size.** Android screens must work at 150%.
+8. **Respect text size.** Android screens must work at 200%, which `ScreensTest` checks.
 
 ## Ideas we follow
 
