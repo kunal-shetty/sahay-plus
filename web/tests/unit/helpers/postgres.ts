@@ -47,3 +47,6 @@ export async function project(...scripts: string[]): Promise<PGlite> {
   for (const s of scripts) await pg.exec(script(s));
   return pg;
 }
+
+/** The first value of the first row. */
+export const one = async (pg: PGlite, sql: string): Promise<any> => Object.values((await pg.query(sql)).rows[0] as object)[0];
