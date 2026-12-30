@@ -5,6 +5,7 @@
  * wellness entries, and the global application state.
  */
 
+import type { Dose, Planned } from './schedule'
 import { toLocalDateString } from './utils'
 
 /** The role of the user in the care relationship. */
@@ -184,7 +185,11 @@ export interface Medication {
   time?: string
   /** Additional notes about administration. */
   notes?: string
-  /** Whether the medication has been taken for the current day. */
+  /** Its times, days, dates and supply. */
+  plan?: Planned
+  /** Today's doses, and last night's while they are still open. */
+  doses?: Dose[]
+  /** Whether nothing is left to take of it now. */
   taken: boolean
   /** ISO timestamp of the last update to this medication record. */
   lastUpdated: string
