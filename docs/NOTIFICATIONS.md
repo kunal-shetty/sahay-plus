@@ -7,6 +7,11 @@ app collects it.
 The medicine alarm on the receiver's phone is separate. The phone sets it
 itself, so it needs neither push nor a connection.
 
+Late doses are noticed in three places, and caregivers are still told only once:
+the receiver's phone and the server at 15 minutes, and a caregiver's phone at 30.
+The server's check needs `database/cron.sql`, see
+[Deployment](DEPLOYMENT.md#the-check-for-late-doses).
+
 ## Who is told
 
 | What happened | Who is told |
