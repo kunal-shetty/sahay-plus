@@ -24,8 +24,8 @@ public class CheckScreen extends Screen {
         Api.main.removeCallbacks(again);
         if (!Check.open()) return;
         long left = Math.max(0, Check.ends() - System.currentTimeMillis()) / 1000;
-        this.<TextView>find(R.id.text).setText(Check.told() ? "Your caregivers have been asked to call you."
-                : "Your phone felt a hard jolt. If you don't answer in " + left / 60 + ":" + (left % 60 < 10 ? "0" : "") + left % 60 + ", your caregivers will be told.");
+        this.<TextView>find(R.id.text).setText(Check.told() ? Lang.s(R.string.asked_to_call)
+                : Lang.s(R.string.jolt, left / 60 + ":" + (left % 60 < 10 ? "0" : "") + left % 60));
         Api.main.postDelayed(again, 1_000);
     }
     @Override public void onStop() { super.onStop(); Api.main.removeCallbacks(again); }
