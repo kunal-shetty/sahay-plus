@@ -53,7 +53,8 @@ export async function exportAccount(user: AppUser) {
     const [account] = await every("users", "id", [user.id]);
     const notifications = await every("notifications", "user_id", [user.id]);
     const devices = (await every("push_devices", "user_id", [user.id])).map((d) => ({ kind: d.kind, updated_at: d.updated_at }));
-    const out: Record<string, unknown> = { exported_at: new Date().toISOString(), account, devices, notifications };
+    const calls = await every("calls", "user_id", [user.id]);
+    const out: Record<string, unknown> = { exported_at: new Date().toISOString(), account, devices, notifications, calls };
 
     if (user.role === "care_receiver") {
         const circles = await every("care_relationships", "care_receiver_id", [user.id]);
