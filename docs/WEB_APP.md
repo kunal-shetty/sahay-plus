@@ -17,6 +17,8 @@ It is for caregivers. A care receiver who signs in is sent to `/get-app`.
 | `components/caregiver/caregiver-layout.tsx` | The menu |
 | `components/auth-shell.tsx` | The frame around the sign-in screens |
 | `lib/sahay-context.tsx` | All data in the browser: loading, refreshing, and every change |
+| `lib/schedule.ts` | Which doses are planned, and how long the supply lasts |
+| `lib/doses.ts` | The doses on screen |
 | `lib/server-auth.ts` | Who is calling, and what they may do |
 | `lib/record.ts` | Records doses, check-ins, messages, SOS and safety checks |
 | `lib/push.ts` | Creates and sends notifications |
