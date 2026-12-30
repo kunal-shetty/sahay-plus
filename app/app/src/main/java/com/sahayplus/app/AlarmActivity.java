@@ -69,7 +69,7 @@ public class AlarmActivity extends AppCompatActivity {
         if (test) { Notes.endTest(this); getIntent().removeExtra(TEST); } // a real one goes first
         String dose = Json.str(m, "key");
         ((TextView) findViewById(R.id.time)).setText(Day.clock(Json.str(m, "time")));
-        ((TextView) findViewById(R.id.name)).setText(Json.str(m, "name"));
+        Ui.whole(findViewById(R.id.name), Json.str(m, "name"));
         Ui.text(findViewById(R.id.dosage), Ui.join(Json.str(m, "dosage"), Json.str(m, "food")));
         Ui.text(findViewById(R.id.about), Json.str(m, "about"));
         findViewById(R.id.took).setOnClickListener(v -> { Alarms.take(this, Api.circle(), dose); speech.stop(this); Ui.toast(this, Lang.s(R.string.noted)); draw(); });
