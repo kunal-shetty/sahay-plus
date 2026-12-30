@@ -62,6 +62,11 @@ stores the photo.
 
 **Calls** can be recorded and written down by Sarvam. Choose the shortest time.
 
+## The example family
+
+`/demo` runs in the browser tab with invented people. It sends nothing to the server
+and doesn't touch a real sign-in in the same browser. Vercel still counts the page view.
+
 ## On the device
 
 The Android app keeps today's data and the sign-in on the phone, in storage
@@ -77,5 +82,7 @@ sign-in and some settings in the browser.
 ## Not there yet
 
 - Sign-up does not check that the email address is really yours.
+- Nothing proves that a number for backup calls is the person's own. It is only typed
+  twice and confirmed. A wrong one would hear the receiver's name.
 - Nothing is deleted automatically with age. Care notes leave their page after
   7 days but stay in the database.
