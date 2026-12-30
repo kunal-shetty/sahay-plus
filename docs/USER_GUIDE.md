@@ -8,10 +8,12 @@ Android app. **Caregivers** look after them from the Android app or the website.
 
 ## Setting up a family
 
-1. On the care receiver's phone, open the app, choose their side, and create
-   their account. The app shows a 6-character **care code**.
-2. Allow notifications and alarms when the app asks. Without them it can't ring.
-   Location is optional and is only used with an SOS.
+1. On the care receiver's phone, open the website's `/get-app` page and install the
+   app. Choose their side, create their account, and let them read and agree to what
+   Sahay+ keeps. The app shows a 6-character **care code**.
+2. Allow notifications when the app asks. Then open Settings > **Phone check**, fix
+   what is red, and ring the test alarm with the phone locked. Location is optional
+   and is only used with an SOS.
 3. The main caregiver creates an account and enters the care code. The first
    person to do so becomes the **primary caregiver**.
 4. The primary caregiver adds the medicines: one or more times a day, on which
@@ -54,6 +56,14 @@ Messages in another language are translated for you, and you can always see the
 original. Choose your language under Settings, or under More in the app.
 
 If you care for more than one person, switch between them at the top of Home.
+
+## Your account
+
+- **Forgot your password?** Tap that on the sign-in screen. The email has a link to
+  choose a new one. Phones that are signed in stay signed in, so alarms keep ringing.
+- **Your data.** Under Settings you can download it, or delete your account for good.
+- **Updates.** The app says when there is a new version. Install it over the old
+  one. Don't remove the old one first, or alarms stop until you sign in again.
 
 ## Running low
 
