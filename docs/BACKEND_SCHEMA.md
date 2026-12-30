@@ -97,11 +97,16 @@ Medication definitions and settings.
 | `care_relationship_id` | UUID | FK → care_relationships |
 | `name` | VARCHAR(100) | Medication name |
 | `dosage` | VARCHAR(50) | Dosage (e.g., "500mg") |
-| `time_of_day` | ENUM | `morning`, `afternoon`, `evening` |
-| `time` | TIME | Time of day |
+| `times` | TIME[] | Every planned time of a day |
+| `weekdays` | SMALLINT[] | 1 (Monday) to 7 (Sunday); empty means every day |
+| `start_date`, `end_date` | DATE | First and last day, or empty |
+| `times_since` | JSONB | When a time was added, so it isn't late on its first day |
+| `stock` | NUMERIC | Tablets, ml or puffs left; empty means not counted |
+| `per_dose` | NUMERIC | How much of it one dose uses |
+| `time_of_day`, `time` | | The first of `times`, for older code |
 | `notes` | TEXT | General notes |
 | `simple_explanation` | TEXT | Human-friendly explanation |
-| `refill_days_left` | INTEGER | Days until refill needed |
+| `refill_days_left` | INTEGER | No longer used. The API works it out from `stock` and the schedule |
 | `pharmacist_note` | TEXT | Note from pharmacist |
 | `is_active` | BOOLEAN | Currently prescribed |
 | `created_at` | TIMESTAMP | When added |
@@ -111,21 +116,22 @@ Medication definitions and settings.
 
 ### 4. `medication_logs`
 
-Daily medication taken/skipped records.
+One record for each planned dose that was taken or skipped.
 
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | UUID | Primary key |
 | `medication_id` | UUID | FK → medications |
-| `date` | DATE | The date |
+| `date` | DATE | The day the dose was planned for, also when it is taken after midnight |
+| `time` | TIME | Its planned time |
 | `taken` | BOOLEAN | Was it taken? |
 | `taken_at` | TIMESTAMP | When it was taken |
 | `marked_by` | UUID | FK → users (who marked it) |
 | `streak` | INTEGER | Consecutive days at logging time |
 | `created_at` | TIMESTAMP | Log creation time |
 
-Unique on (`medication_id`, `date`): one log per medicine per day, so a
-double tap can't record a dose twice.
+Unique on (`medication_id`, `date`, `time`), so a double tap can't record a dose
+twice. A trigger takes each dose off `stock` once, and puts it back on undo.
 
 ---
 
@@ -185,8 +191,8 @@ End-of-day summaries. Unique on (`care_relationship_id`, `date`).
 | `date` | DATE | The date |
 | `closed_at` | TIMESTAMP | When day was closed |
 | `all_taken` | BOOLEAN | Were all meds taken? |
-| `total_meds` | INTEGER | Total medications that day |
-| `taken_count` | INTEGER | How many were taken |
+| `total_meds` | INTEGER | Doses planned that day |
+| `taken_count` | INTEGER | Doses taken |
 | `closed_by` | UUID | FK → users |
 
 ---
@@ -367,8 +373,8 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | GET | `/medications/:id` | Get medication |
 | PATCH | `/medications/:id` | Update medication |
 | DELETE | `/medications/:id` | Remove medication |
-| POST | `/medications/:id/take` | Mark as taken |
-| POST | `/medications/:id/skip` | Mark as skipped; on a dose already taken, makes it due again |
+| POST | `/medications/:id/take` | Mark one dose as taken: `date` and `time`, or the one closest to now |
+| POST | `/medications/:id/skip` | Mark one dose as skipped; on a dose already taken, makes it due again |
 | GET | `/medication-logs` | Dose logs for a circle, optionally for one date |
 
 ### Timeline & Notes
@@ -386,7 +392,7 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 |--------|----------|-------------|
 | POST | `/wellness` | Log wellness |
 | GET | `/wellness` | Get wellness history |
-| POST | `/day/close` | Close the day (caregivers only) |
+| POST | `/day/close` | Close the day (caregivers only); the server counts the doses |
 | GET | `/day/history` | Day closure history |
 
 ### Messages
