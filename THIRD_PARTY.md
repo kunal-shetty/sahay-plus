@@ -17,7 +17,7 @@ keeps its own license. Package versions are in `web/package.json`,
 | Remotion | Demo video only | Remotion License: free for individuals and small teams, paid for larger companies |
 
 Services: Supabase (accounts and database), Vercel (hosting and analytics),
-Groq (speech to text), Google Firebase (Android push).
+Sarvam AI (speech and translation), Google Firebase (Android push).
 
 The drawings in `web/public/art/` and the matching Android drawings were made
 for this project.
