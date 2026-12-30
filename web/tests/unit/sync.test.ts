@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { broken, db, resetDb, tokens } from './helpers/fake-supabase';
 import { POST as syncRoute } from '@/app/api/sync/route';
 import { POST as pushRoute } from '@/app/api/push/route';
+import { POST as closeRoute } from '@/app/api/day/close/route';
 import { loadHome } from '@/lib/home';
 
 vi.mock('@/lib/supabase', () => import('./helpers/fake-supabase'));
@@ -77,7 +78,8 @@ describe('doses', () => {
     expect(told(RECEIVER)).toEqual([]);
 
     const home: any = (await loadHome(RECEIVER)).circles[0];
-    expect(home.medicines.map((m: any) => [m.name, m.time, m.taken])).toEqual([['Amlodipine', '08:00', true], ['Metformin', '19:00', false]]);
+    expect(home.medicines.map((m: any) => [m.name, m.times])).toEqual([['Amlodipine', ['08:00']], ['Metformin', ['19:00']]]);
+    expect(home.logs).toEqual([{ medicine: MORNING, date: '2026-12-24', time: '08:00', taken: true, taken_at: expect.any(String) }]);
   });
 
   it('keeps the day a dose was taken, not the day it arrived, and stays quiet about old ones', async () => {
@@ -104,6 +106,59 @@ describe('doses', () => {
   });
 });
 
+describe('several doses a day', () => {
+  const twice = { times: ['08:00:00', '23:30:00'], stock: 5, per_dose: 1 };
+  beforeEach(() => Object.assign(db.medications[0], twice));
+
+  it('records each planned dose on its own', async () => {
+    const first = dose(MORNING, true, { date: '2026-12-24', time: '08:00' });
+    await sync(RECEIVER, first, dose(MORNING, true, { date: '2026-12-24', time: '23:30' }), first);
+    expect(db.medication_logs.map((l) => [l.date, l.time, l.taken])).toEqual([['2026-12-24', '08:00', true], ['2026-12-24', '23:30', true]]);
+    await sync(RECEIVER, dose(MORNING, false, { date: '2026-12-24', time: '23:30', undo: true }));
+    expect(db.medication_logs).toHaveLength(1);
+  });
+
+  it('keeps a night dose on its own day when it is taken after midnight', async () => {
+    vi.setSystemTime(new Date('2026-12-24T19:00:00Z')); // 00:30 on the 25th
+    const home: any = (await loadHome(RECEIVER)).circles[0];
+    expect(home.medicines[0].times).toEqual(['08:00', '23:30']);
+    await sync(RECEIVER, { kind: 'missed', medication_id: MORNING });
+    expect(told(PRIMARY)).toEqual(['Amlodipine not taken yet']);
+    expect(db.notifications[0]).toMatchObject({ dedupe_key: `missed:${MORNING}:2026-12-24:23:30` });
+    await sync(RECEIVER, dose(MORNING, true, { date: '2026-12-24', time: '23:30' }));
+    expect(db.medication_logs[0]).toMatchObject({ date: '2026-12-24', time: '23:30' });
+    expect(told(PRIMARY).slice(0, 2)).toEqual(['Amlodipine not taken yet', 'Amlodipine taken']);
+  });
+
+  it('an older app that names no dose means the one closest to that moment', async () => {
+    await sync(RECEIVER, dose(MORNING, true), dose(MORNING, true, { at: '2026-12-23T18:40:00Z' })); // 08:30, and 00:10
+    expect(db.medication_logs.map((l) => [l.date, l.time])).toEqual([['2026-12-24', '08:00'], ['2026-12-23', '23:30']]);
+  });
+
+  it('refuses a dose that cannot exist, and keeps one whose time has since changed', async () => {
+    for (const bad of [{ date: '2026-12-24' }, { date: '2026-12-24', time: '25:00' }, { date: '2026-01-01', time: '08:00' }, { date: '2026-13-45', time: '08:00' }])
+      expect((await sync(RECEIVER, dose(MORNING, true, bad))).refused, JSON.stringify(bad)).toHaveLength(1);
+    expect((await sync(RECEIVER, dose(MORNING, true, { date: '2026-12-24', time: '07:00' }))).refused).toHaveLength(0);
+    expect(db.medication_logs).toHaveLength(1);
+  });
+
+  it('warns about refills from the real schedule', async () => {
+    await sync(RECEIVER, dose(MORNING, true));
+    // Five left, two a day: tonight, then two full days. (The database takes the dose off, see schedules.sql.)
+    expect(db.notifications.find((n) => n.type === 'refill_warning')?.body).toMatch(/Amlodipine has 3 days of supply left/);
+  });
+
+  it('closes the day with its own count', async () => {
+    await sync(RECEIVER, dose(MORNING, true));
+    const res = await closeRoute(new Request('http://x/api/day/close', {
+      method: 'POST', headers: { Authorization: `Bearer ${PRIMARY}` },
+      body: JSON.stringify({ care_relationship_id: CIRCLE, all_taken: true, total_meds: 99, taken_count: 99 }),
+    }) as any);
+    expect(res.status).toBe(201);
+    expect((await res.json()).closure).toMatchObject({ date: '2026-12-24', total_meds: 3, taken_count: 1, all_taken: false });
+  });
+});
+
 describe('missed doses', () => {
   const missed = (m: string) => ({ kind: 'missed', medication_id: m });
 
@@ -118,7 +173,7 @@ describe('missed doses', () => {
 
   it('is ignored when the dose is taken, skipped, not late, or newer than its time', async () => {
     await sync(RECEIVER, missed(EVENING));
-    db.medication_logs = [{ id: id(90), medication_id: MORNING, date: '2026-12-24', taken: false, taken_at: null }];
+    db.medication_logs = [{ id: id(90), medication_id: MORNING, date: '2026-12-24', time: '08:00:00', taken: false, taken_at: null }];
     await sync(RECEIVER, missed(MORNING));
     db.medication_logs = [];
     db.medications[0].created_at = '2026-12-24T02:55:00Z';
