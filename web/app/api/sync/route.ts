@@ -23,6 +23,7 @@ import {
     errorResponse,
     getCircleAccess,
     HttpError,
+    requireConsent,
     requireUser,
 } from "@/lib/server-auth";
 
@@ -50,6 +51,7 @@ const actions: Record<string, (who: CircleContext, op: any) => Promise<unknown>>
 export async function POST(req: NextRequest) {
     try {
         const user = await requireUser(req);
+        requireConsent(user);
         enforceRateLimit(`sync:${user.id}`, 120, 60_000);
         const { items } = await req.json().catch(() => ({}));
         if (!Array.isArray(items)) throw new HttpError(400, "items is required");
