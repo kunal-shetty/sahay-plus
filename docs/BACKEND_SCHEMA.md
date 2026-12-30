@@ -27,6 +27,8 @@ One row per account. `id` is the same as in Supabase `auth.users`.
 | `prefer_voice_confirm` | BOOLEAN | Voice confirmation mode |
 | `push_token` | TEXT | Not used yet |
 | `language` | TEXT | `en`, `hi` or `mr` |
+| `consent_version` | SMALLINT | Which consent text the person agreed to; null before that |
+| `consent_at` | TIMESTAMP | When |
 | `created_at` | TIMESTAMP | Account creation time |
 | `updated_at` | TIMESTAMP | Last update time |
 
@@ -40,7 +42,7 @@ listed in `care_members` (2b).
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | UUID | Primary key |
-| `caregiver_id` | UUID | FK → users. The **primary** caregiver (kept in sync with `care_members`) |
+| `caregiver_id` | UUID | FK → users. The **primary** caregiver (kept in sync with `care_members`). Null when the last one deleted their account. When a primary is deleted, the trigger `trg_users_hand_over` passes the circle to the longest-standing active caregiver |
 | `care_receiver_id` | UUID | FK → users, **unique** |
 | `caregiver_status` | ENUM | `active`, `away`, `independent` |
 | `away_until` | TIMESTAMP | When caregiver returns |
@@ -336,7 +338,7 @@ Phones and browsers that get notifications. Only the API can read it.
 
 ## API Endpoints
 
-Paths are under `/api`. Every endpoint except `/auth/register`, `/auth/session` and `GET /push` needs `Authorization: Bearer <Supabase
+Paths are under `/api`. Every endpoint except `/auth/register`, `/auth/session`, `/auth/password` and `GET /push` needs `Authorization: Bearer <Supabase
 access token>`. The caller is always taken from that token, never from the
 request body, and every endpoint checks the caller belongs to the care
 circle it touches (`web/lib/server-auth.ts`). The web app signs in directly
@@ -348,8 +350,14 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | POST | `/auth/register` | Create account (email, password, name, role); rate-limited |
 | POST | `/auth/session` | Android: `login`, `refresh` and `logout`; rate-limited |
 | GET | `/auth/me` | Current user and all their care circles |
-| PATCH | `/auth/me` | Change the person's `language` |
+| PATCH | `/auth/me` | Change the person's `language`, or record their `consent` |
+| DELETE | `/auth/me` | Delete the account; needs the `password` |
+| GET | `/auth/export` | Everything kept about the person, as a file |
+| POST | `/auth/password` | Email a password reset link. Same answer for an unknown address; rate-limited |
 | POST | `/care-code/regenerate` | Care receiver gets a new care code |
+
+Endpoints that read or save care data answer 403 until the person has agreed to the
+consent text (`requireConsent`).
 
 ### Android app
 | Method | Endpoint | Description |
@@ -361,7 +369,7 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/care-relationships` | List my care circles |
-| POST | `/care-relationships/link` | Caregiver enters a care code (first = primary, later = pending); rate-limited |
+| POST | `/care-relationships/link` | Caregiver enters a care code (first = primary, later = pending; takes over a circle without a caregiver); rate-limited |
 | GET | `/care-relationships/:id` | Circle, receiver, primary caregiver, my access |
 | PATCH | `/care-relationships/:id` | Caregiver status, independent times (caregivers only) |
 | GET | `/care-relationships/:id/members` | Care team |
