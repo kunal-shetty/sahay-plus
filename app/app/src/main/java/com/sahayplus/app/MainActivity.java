@@ -116,6 +116,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             Api.fetch(Api.HOME);
             if (path != null) Api.fetch(path);
             try { Notes.poll(getApplicationContext()); } catch (Api.Failure e) { Log.d("Main", "No notifications: " + e.getMessage()); }
+            Update.check(getApplicationContext());
             return true;
         }, ok -> Ui.show(banner, false), e -> {
             if (!Api.loggedIn()) return;
@@ -129,6 +130,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (!made.equals(Lang.ui())) { recreate(); return; } // another language
         Screen s = screen();
         if (s == null || s.gone()) return;
+        if (ConsentScreen.needed() != s instanceof ConsentScreen && !(s instanceof SignScreen) && !(s instanceof IntroScreen)) { go(this::begin); return; }
         if (Check.open() && !(s instanceof CheckScreen) && Api.loggedIn()) { go(() -> push(new CheckScreen())); return; }
         s.draw();
         badge();
@@ -144,9 +146,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     void go(Runnable r) { if (getSupportFragmentManager().isStateSaved()) later = r; else r.run(); }
     /** The first screen for whoever is signed in. */
     void begin() {
-        replace(!Api.loggedIn() ? IntroScreen.seen(this) ? new SignScreen() : new IntroScreen() : Api.home() == null ? new LoadScreen() : Api.receiver() ? new ReceiverScreen()
+        replace(!Api.loggedIn() ? IntroScreen.seen(this) ? new SignScreen() : new IntroScreen() : Api.home() == null ? new LoadScreen() : ConsentScreen.needed() ? new ConsentScreen() : Api.receiver() ? new ReceiverScreen()
                 : Json.list(Api.home(), "circles").isEmpty() ? new LinkScreen() : new CareScreen());
-        if (!Api.loggedIn()) return;
+        if (!Api.loggedIn() || ConsentScreen.needed()) return;
         Push.register();
         if (Notes.allowed(this) || Api.home() == null || Api.prefs().getBoolean("asked", false)) return;
         Api.prefs().edit().putBoolean("asked", true).apply(); // once; after that the first screen says they're off
@@ -188,7 +190,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private void receive(Intent i) {
         String open = i.getStringExtra("open");
         i.removeExtra("open");
-        if (open == null || !Api.loggedIn() || Api.home() == null) return;
+        if (open == null || !Api.loggedIn() || Api.home() == null || ConsentScreen.needed()) return;
         if (open.equals("check") && Check.open()) {
             over(true);
             if (!(screen() instanceof CheckScreen)) push(new CheckScreen());
