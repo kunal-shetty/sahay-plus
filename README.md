@@ -38,17 +38,12 @@ You need Node 22.12 or newer and a Supabase project.
    `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and
    `SARVAM_API_KEY` for voice, spoken reminders and translated messages (optional). `NEXT_PUBLIC_DEMO_MODE=true` is optional and shows
    the test alarm and simulated alert buttons in a production build.
-2. In the Supabase SQL editor run `database/full-reset.sql`.
-   **It wipes all app data** (sign-in accounts are kept).
-3. Turn on Supabase Realtime for `notifications`, `timeline_events`,
-   `medications`, `medication_logs`, `wellness_entries` and `handovers`. The
-   scripts don't do this. Without it the app still refreshes every 3 seconds,
-   but notification pop-ups don't arrive.
-4. In `web/`, run `npm ci`, then `npm run dev`, and create accounts at `/login`.
+2. In the Supabase SQL editor run `database/setup.sql`. It creates everything,
+   in a new project or an existing one, and keeps the data that is there.
+3. In `web/`, run `npm ci`, then `npm run dev`, and create accounts at `/login`.
 
-For a project that already has data, run `database/push.sql`,
-`database/schedules.sql` and `database/languages.sql` instead of step 2. They delete nothing. Run them before
-deploying, and `database/cron.sql` once the site is live.
+To start again from nothing, run `database/full-reset.sql` instead of step 2. **It
+deletes all app data and every sign-in account in the project.**
 
 ### Demo data
 
@@ -78,7 +73,9 @@ Demo logins, with passwords you choose in Supabase under Authentication > Users:
 | `/dashboard` | Caregiver | Alerts, today's medicines, check-in, recent activity |
 | `/caregiver/*` | Caregiver | Messages, emergency contacts, timeline, analytics, notes, wellness, history, doctor summary, pharmacist, roles |
 | `/login`, `/care-code`, `/onboarding` | Caregiver | Accounts and linking |
-| `/get-app` | Care receiver | Sends them to the Android app |
+| `/get-app` | Everyone | Download the Android app |
+| `/reset-password` | Everyone | Choose a new password, from the link in the email |
+| `/privacy` | Everyone | What Sahay+ keeps and who sees it, in three languages |
 
 SOS alerts the caregivers. It does not call emergency services by itself; it
 shows buttons to phone a contact or 112.
