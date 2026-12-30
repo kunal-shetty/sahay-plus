@@ -99,4 +99,13 @@ compares `code` with its own `versionCode`. See
 ```
 
 `DosesTest` covers schedules, ringing and late doses. `OfflineTest` covers changes made
-without a connection. `LangTest` checks that no text is missing in a language. Alarms, restarts and screens need a real phone.
+without a connection. `LangTest` checks that no text is missing in a language.
+
+`ScreensTest` draws the screens on the computer with Robolectric, at normal and double
+text size, the receiver's in all three languages. It fails when something you can tap
+has no name for TalkBack, is under 48 dp, isn't announced as a button, or when text is
+cut off. `-Ppictures=<folder>` saves each screen as a picture. Robolectric downloads
+Android once; to work offline, pass the folder that has it with `-Probolectric=<folder>`
+(a path without spaces).
+
+Alarms, restarts, notifications and TalkBack's own speech still need a real phone.
