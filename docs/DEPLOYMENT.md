@@ -10,6 +10,7 @@
    | `full-reset.sql` | New project | **Yes, all app data** |
    | `push.sql` | Existing project without `push_devices` | No |
    | `schedules.sql` | Existing project, **before** deploying code that has it | No |
+   | `languages.sql` | Existing project, **before** deploying code that has it | No |
    | `cron.sql` | Every project, once the site is live | No |
    | `schema.sql` | To read, or for an empty database | No |
    | `reset.sql` | To start again; run `schema.sql` straight after | **Yes** |
@@ -59,12 +60,16 @@ can't update the app for people who already installed it.
 
 ## Before real families use it
 
-- [ ] `database/push.sql`, `database/schedules.sql` and `database/cron.sql` have been run
+- [ ] `database/push.sql`, `database/schedules.sql`,
+      `database/languages.sql` and `database/cron.sql` have been run
 - [ ] `/api/health` says `ok`, `late_doses_checked` and both kinds of push are `true`
 - [ ] With the receiver's phone off, caregivers hear about a late dose
 - [ ] Push works on a locked phone ([how to check](NOTIFICATIONS.md#check-that-it-works))
 - [ ] An alarm rings with the phone locked and offline, and after a restart
 - [ ] An SOS reaches every caregiver
+- [ ] Someone who speaks Hindi and someone who speaks Marathi have read every
+      receiver screen, alarm and notification
+- [ ] The keep-nothing setting is on in the Sarvam account ([why](PRIVACY.md#where-it-goes))
 - [ ] Demo accounts are gone, or their passwords have been changed
 - [ ] `NEXT_PUBLIC_DEMO_MODE` is not `true`
 - [ ] You have a way to back up the database
