@@ -11,7 +11,7 @@ It is for caregivers. A care receiver who signs in is sent to `/get-app`.
 | --- | --- |
 | `app/dashboard/` | Home |
 | `app/caregiver/` | Every other caregiver page |
-| `app/onboarding/`, `app/login/`, `app/care-code/`, `app/get-app/` | Screens before the dashboard |
+| `app/onboarding/`, `app/login/`, `app/care-code/`, `app/get-app/`, `app/reset-password/`, `app/privacy/` | Screens before the dashboard |
 | `app/api/` | The API, also used by the Android app |
 | `components/caregiver/ui.tsx` | Shared buttons, fields, cards, page header and page width |
 | `components/caregiver/caregiver-layout.tsx` | The menu |
@@ -20,6 +20,9 @@ It is for caregivers. A care receiver who signs in is sent to `/get-app`.
 | `lib/schedule.ts` | Which doses are planned, and how long the supply lasts |
 | `lib/doses.ts` | The doses on screen |
 | `lib/server-auth.ts` | Who is calling, and what they may do |
+| `components/consent-screen.tsx`, `lib/consent.ts` | What people agree to first |
+| `lib/account.ts` | Data export and account deletion |
+| `public/app.json` | The newest Android version, for the download page and the app |
 | `lib/record.ts` | Records doses, check-ins, messages, SOS and safety checks |
 | `lib/language.ts` | The languages, and what the server says in each |
 | `lib/sarvam.ts` | Speech and translation |
