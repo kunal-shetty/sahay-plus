@@ -37,7 +37,8 @@ in [Deployment](DEPLOYMENT.md#database).
 **"Waiting for approval."** The primary caregiver has to approve you under
 Roles & status.
 
-**The voice button says it is not configured.** Set `GROQ_API_KEY`.
+**The voice button says it is not configured, or messages are not translated.** Set
+`SARVAM_API_KEY`, and check that the Sarvam account has credits.
 
 ## Development
 
