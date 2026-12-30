@@ -29,8 +29,8 @@ public class MoreScreen extends Screen {
         tap(R.id.back, () -> host().back());
         tap(R.id.out, () -> {
             int left = Outbox.size();
-            String alarms = Api.receiver() ? "Medicine alarms stop on this phone." : "This phone stops getting notifications.";
-            Ui.ask(requireContext(), "Sign out?", alarms + (left == 0 ? "" : " Some things you did have not been sent yet and will be lost."), "Sign out", Api::signOut);
+            String alarms = Lang.s(Api.receiver() ? R.string.out_alarms : R.string.out_notes);
+            Ui.ask(requireContext(), Lang.s(R.string.sign_out_ask), alarms + (left == 0 ? "" : Lang.s(R.string.out_lost)), Lang.s(R.string.sign_out), Api::signOut);
         });
         Ui.show(find(R.id.link), !receiver);
         tap(R.id.link, () -> host().push(new LinkScreen()));
@@ -49,12 +49,12 @@ public class MoreScreen extends Screen {
         ViewGroup contacts = find(R.id.contacts);
         contacts.removeAllViews();
         for (JSONObject p : Json.list(c, "contacts"))
-            Ui.row(contacts, R.drawable.ic_phone, Ui.Tint.SKY, Json.str(p, "name"), Ui.join(Json.str(p, "relationship"), Json.str(p, "phone")), mine ? "Remove" : "Call", () -> {
+            Ui.row(contacts, R.drawable.ic_phone, Ui.Tint.SKY, Json.str(p, "name"), Ui.join(Json.str(p, "relationship"), Json.str(p, "phone")), mine ? "Remove" : Lang.s(R.string.call), () -> {
                 if (!mine) Ui.dial(requireContext(), Json.str(p, "phone"));
                 else Ui.ask(requireContext(), "Remove " + Json.str(p, "name") + "?", "They won't be shown when someone needs to call for help.", "Remove",
                         () -> change("DELETE", "/api/emergency-contacts/" + Json.str(p, "id"), null));
             });
-        if (contacts.getChildCount() == 0) Ui.empty(contacts, "No one yet. These people are one tap away in an emergency.");
+        if (contacts.getChildCount() == 0) Ui.empty(contacts, Lang.s(R.string.no_contacts));
         Ui.show(find(R.id.addContact), mine);
     }
 
@@ -69,11 +69,11 @@ public class MoreScreen extends Screen {
     private void team(boolean mine, String circle) {
         ViewGroup list = find(R.id.team);
         list.removeAllViews();
-        if (team == null) { Ui.empty(list, "Loading…"); return; }
+        if (team == null) { Ui.empty(list, Lang.s(R.string.loading)); return; }
         for (JSONObject p : team) {
             String who = Json.str(p, "user_id"), name = Json.str(p, "name"), path = "/api/care-relationships/" + circle + "/members/" + who;
             boolean pending = Json.str(p, "status").equals("pending"), main = Json.str(p, "member_role").equals("primary");
-            Ui.row(list, R.drawable.ic_more, pending ? Ui.Tint.SUN : Ui.tint(list.getChildCount()), name, pending ? "Wants to join" : main ? "Main caregiver" : "Caregiver", !mine || main ? null : pending ? "Answer" : "Change", () -> {
+            Ui.row(list, R.drawable.ic_more, pending ? Ui.Tint.SUN : Ui.tint(list.getChildCount()), name, Lang.s(pending ? R.string.wants_to_join : main ? R.string.main_caregiver : R.string.caregiver), !mine || main ? null : pending ? "Answer" : "Change", () -> {
                 String[] what = pending ? new String[]{"Approve", "Decline"} : new String[]{"Make main caregiver", "Remove"};
                 new MaterialAlertDialogBuilder(requireContext()).setTitle(name).setItems(what, (d, i) -> {
                     if (i == 0) change("PATCH", path, Json.of("action", pending ? "approve" : "make_primary"));
@@ -102,7 +102,7 @@ public class MoreScreen extends Screen {
         list.removeAllViews();
         android.content.Context c = requireContext();
         boolean receiver = Api.receiver(), notes = Notes.allowed(c);
-        Ui.row(list, R.drawable.ic_bell, notes ? Ui.Tint.MINT : Ui.Tint.ROSE, "Notifications", notes ? "On" : receiver ? "Off. Medicine alarms can't ring." : "Off. You won't hear about an SOS or a missed medicine.", notes ? "Sounds" : "Turn on", () -> {
+        Ui.row(list, R.drawable.ic_bell, notes ? Ui.Tint.MINT : Ui.Tint.ROSE, Lang.s(R.string.notifications), Lang.s(notes ? R.string.on : receiver ? R.string.notes_off_receiver : R.string.notes_off_giver), Lang.s(notes ? R.string.sounds : R.string.turn_on), () -> {
             if (notes || Build.VERSION.SDK_INT < 33) settings();
             else host().allowNotifications(() -> {
                 if (!Notes.allowed(c) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) settings(); // the system won't ask again
@@ -110,19 +110,25 @@ public class MoreScreen extends Screen {
                 if (!gone()) draw();
             });
         });
+        Ui.row(list, R.drawable.ic_message, Ui.Tint.LILAC, Lang.s(receiver ? R.string.language : R.string.language_messages), Lang.name(), Lang.s(R.string.change), () ->
+                new MaterialAlertDialogBuilder(c).setTitle(receiver ? R.string.language : R.string.language_messages)
+                        .setSingleChoiceItems(Lang.NAMES, java.util.Arrays.asList(Lang.IDS).indexOf(Lang.chosen()), (d, i) -> { d.dismiss(); Lang.choose(Lang.IDS[i]); })
+                        .setNegativeButton(R.string.cancel, null).show());
         if (!receiver) return;
-        if (!Alarms.exact(c)) Ui.row(list, R.drawable.ic_alarm, Ui.Tint.ROSE, "Alarms on time", "Off. Medicines may ring late.", "Turn on", () -> {
+        boolean spoken = Speech.on();
+        Ui.row(list, R.drawable.ic_mic, spoken ? Ui.Tint.MINT : Ui.Tint.LILAC, Lang.s(R.string.spoken), Lang.s(spoken ? R.string.spoken_on : R.string.off), Lang.s(spoken ? R.string.turn_off : R.string.turn_on), () -> { Speech.turn(!spoken); draw(); });
+        if (!Alarms.exact(c)) Ui.row(list, R.drawable.ic_alarm, Ui.Tint.ROSE, Lang.s(R.string.exact), Lang.s(R.string.exact_off), Lang.s(R.string.turn_on), () -> {
             if (Build.VERSION.SDK_INT >= 31) open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + c.getPackageName())));
         });
-        if (!Notes.fullScreen(c)) Ui.row(list, R.drawable.ic_shield, Ui.Tint.ROSE, "Alarm on the lock screen", "Off. You only get a notification.", "Turn on", () -> {
+        if (!Notes.fullScreen(c)) Ui.row(list, R.drawable.ic_shield, Ui.Tint.ROSE, Lang.s(R.string.full_screen), Lang.s(R.string.full_screen_off), Lang.s(R.string.turn_on), () -> {
             if (Build.VERSION.SDK_INT >= 34) open(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.getPackageName())));
         });
         boolean place = Help.mayLocate(c);
-        Ui.row(list, R.drawable.ic_pin, Ui.Tint.LILAC, "Location with an SOS", place ? "On. Sent only when you press SOS." : "Off", place ? null : "Turn on", () ->
+        Ui.row(list, R.drawable.ic_pin, Ui.Tint.LILAC, Lang.s(R.string.location), Lang.s(place ? R.string.location_on : R.string.off), place ? null : Lang.s(R.string.turn_on), () ->
                 host().allow(() -> { if (!gone()) draw(); }, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION));
     }
     private void settings() { open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().getPackageName())); }
     private void open(Intent i) {
-        try { startActivity(i); } catch (android.content.ActivityNotFoundException e) { Ui.toast(requireContext(), "Open this app in your phone's settings."); }
+        try { startActivity(i); } catch (android.content.ActivityNotFoundException e) { Ui.toast(requireContext(), Lang.s(R.string.open_settings)); }
     }
 }
