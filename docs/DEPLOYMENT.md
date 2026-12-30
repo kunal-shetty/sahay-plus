@@ -7,17 +7,12 @@
 
    | Script | When | Deletes data? |
    | --- | --- | :---: |
-   | `full-reset.sql` | New project | **Yes, all app data** |
-   | `push.sql` | Existing project without `push_devices` | No |
-   | `schedules.sql` | Existing project, **before** deploying code that has it | No |
-   | `languages.sql` | Existing project, **before** deploying code that has it | No |
-   | `cron.sql` | Every project, once the site is live | No |
-   | `schema.sql` | To read, or for an empty database | No |
-   | `reset.sql` | To start again; run `schema.sql` straight after | **Yes** |
+   | `setup.sql` | New or existing project. Everything, in one file | No |
+   | `full-reset.sql` | To start again from nothing. Everything, in one file | **Yes: all app data and every sign-in account** |
    | `seed-*.sql` | Demo family, in the original demo project only | Adds data |
 
-3. Turn on Realtime for `notifications`, `timeline_events`, `medications`,
-   `medication_logs`, `wellness_entries` and `handovers`.
+   Run it **before** deploying code that needs it. Both can be run again. The
+   other files are the parts these two are made of.
 
 ## Website and API
 
@@ -32,12 +27,28 @@ Run database scripts first, because new code may need the new tables.
 
 ## The check for late doses
 
-`database/cron.sql` makes the database call the site every minute, so a late dose
+`setup.sql` also makes the database call the site every minute, so a late dose
 is noticed even when every phone is off. It uses Supabase's own scheduler,
 because Vercel's free plan runs scheduled jobs only once a day. If your site has
-another address, change it in the file first. The script makes its own key.
+another address, change `sahay-plus.vercel.app` in the file first. The script
+makes its own key.
 
 `/api/health` shows `"late_doses_checked": true` within a minute or two.
+
+## Password reset emails
+
+Supabase's own email service only writes to members of your Supabase team, and
+only a few times an hour. For families, connect an email service of your own:
+
+1. In Supabase, under Authentication > Emails > SMTP Settings, turn on custom
+   SMTP and enter the details from your email service.
+2. Under Authentication > URL Configuration, set **Site URL** to your site and add
+   `https://your-site/reset-password` to **Redirect URLs**.
+3. On the sign-in page, use "Forgot your password?" with an address outside your
+   team, and open the link.
+
+The app never says whether an email was sent. If none arrives, look for
+`[password] no email sent` in the Vercel logs.
 
 ## Is the live app working?
 
@@ -52,23 +63,50 @@ the file.
 1. Raise `versionCode` and `versionName` in `app/app/build.gradle`.
 2. If your site isn't the default one, pass `-PapiUrl=https://your-site`.
 3. Set the Firebase values, as in [Notifications](NOTIFICATIONS.md).
-4. Build and sign it in Android Studio: **Build > Generate Signed App Bundle or
-   APK**. From the command line, `./gradlew assembleRelease` makes an unsigned APK.
+4. Inside `app/`, run `./gradlew assembleRelease`. The signed app is
+   `app/build/outputs/apk/release/app-release.apk`. If the name ends in
+   `-unsigned.apk`, the signing key below isn't set up, and phones refuse it.
+5. On GitHub, create a release and attach the APK, named `sahay-plus.apk`.
+6. Fill in `web/public/app.json` and push it: `code` and `version` as in
+   `build.gradle`, `url` of the attached file, and `sha256` from
+   `sha256sum sahay-plus.apk` (PowerShell: `Get-FileHash sahay-plus.apk`).
 
-Back up the signing key somewhere safe, and never commit it. Without it you
-can't update the app for people who already installed it.
+`/get-app` then offers the download, and phones with an older version say so
+within a day.
+
+### The signing key, once
+
+Make it outside the project. It asks for a password and a name:
+
+```sh
+keytool -genkeypair -v -keystore sahay-plus.jks -alias sahay-plus -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then add its place and password to `gradle.properties` in the `.gradle` folder of
+your home folder, not in the project:
+
+```properties
+sahayKeystore=C:/path/outside/the/project/sahay-plus.jks
+sahayKeystorePassword=...
+```
+
+Back up the key and its password in two places, and never commit them. Without
+them you can't update the app for people who already installed it: they would have
+to remove it first, which also removes their sign-in and alarms.
 
 ## Before real families use it
 
-- [ ] `database/push.sql`, `database/schedules.sql`,
-      `database/languages.sql` and `database/cron.sql` have been run
+- [ ] `database/setup.sql` or `database/full-reset.sql` has been run
+- [ ] A password reset email reaches an address outside your Supabase team
+- [ ] The phone check in the app is green on every phone, and its test alarm was heard
+- [ ] An update installs over the old version, and the person is still signed in
 - [ ] `/api/health` says `ok`, `late_doses_checked` and both kinds of push are `true`
 - [ ] With the receiver's phone off, caregivers hear about a late dose
 - [ ] Push works on a locked phone ([how to check](NOTIFICATIONS.md#check-that-it-works))
 - [ ] An alarm rings with the phone locked and offline, and after a restart
 - [ ] An SOS reaches every caregiver
-- [ ] Someone who speaks Hindi and someone who speaks Marathi have read every
-      receiver screen, alarm and notification
+- [ ] Someone who speaks Hindi and someone who speaks Marathi have read the consent
+      text and every receiver screen, alarm and notification
 - [ ] The keep-nothing setting is on in the Sarvam account ([why](PRIVACY.md#where-it-goes))
 - [ ] Demo accounts are gone, or their passwords have been changed
 - [ ] `NEXT_PUBLIC_DEMO_MODE` is not `true`
