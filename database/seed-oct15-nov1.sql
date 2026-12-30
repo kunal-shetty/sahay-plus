@@ -7,8 +7,8 @@
 -- Run AFTER database/full-reset.sql. auth.users must still contain the
 -- three ids above (public.users.id references auth.users.id).
 --
--- Login: all three demo accounts get the password  Sahay@2026
--- (set in step 0 below; change it there if you like).
+-- Passwords are not set here. Choose your own for the three accounts in
+-- Supabase, under Authentication > Users.
 -- All times are IST (Asia/Kolkata). 1 Nov is filled through the afternoon;
 -- the evening dose is left unlogged (still pending).
 -- =============================================================================
@@ -16,11 +16,10 @@
 begin;
 
 -- -----------------------------------------------------------------------------
--- 0. Demo passwords (Supabase keeps pgcrypto in the "extensions" schema)
+-- 0. Let the demo accounts sign in without confirming their email
 -- -----------------------------------------------------------------------------
 update auth.users
-set encrypted_password = extensions.crypt('Sahay@2026', extensions.gen_salt('bf')),
-    email_confirmed_at = coalesce(email_confirmed_at, now())
+set email_confirmed_at = coalesce(email_confirmed_at, now())
 where id in ('4b3d2d00-e4fa-437b-8abd-16cde56cb5f7',
              'a145aa99-d6a4-4981-9582-f481d3226236',
              '73be6466-d69a-4184-bcd4-7160cd5d331e');
