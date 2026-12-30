@@ -34,6 +34,11 @@ only makes it arrive sooner, and phones also collect new rows by themselves.
 `/api/cron/minute`, which looks for late doses, so nothing depends on a phone
 being on.
 
+**A dose is a medicine, a day and a time.** Each planned dose has its own record,
+alarm and warning. One planned for 11:30 PM and taken after midnight still counts
+for the day it was planned. The rules are in `web/lib/schedule.ts` and, so the
+phone can work them out offline, in `Doses.java`. Change both together.
+
 **One time zone.** Days and medicine times are in Indian time (Asia/Kolkata) on
 the server and in both apps, whatever the device is set to.
 
