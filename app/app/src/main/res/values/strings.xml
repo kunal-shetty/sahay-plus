@@ -236,13 +236,21 @@
     <string name="consent_agree">I agree</string>
     <string name="consent_leave">Not now, sign out</string>
     <string name="consent_title_1">What Sahay+ keeps</string>
-    <string name="consent_text_1">Your name and email, medicines and when they were taken, how someone feels, notes, messages, contacts and SOS alerts. An SOS includes the place only if you allow it.</string>
+    <string name="consent_text_1">Your name, email and phone number if you add it, medicines and when they were taken, how someone feels, notes, messages, contacts and SOS alerts. An SOS includes the place only if you allow it.</string>
     <string name="consent_title_2">Who sees it</string>
     <string name="consent_text_2">The person taking the medicines and the caregivers in their care circle. We don\'t sell it or use it for ads.</string>
     <string name="consent_title_3">Companies that help</string>
-    <string name="consent_text_3">Supabase stores it, Vercel runs the website and Google delivers notifications. Sarvam AI turns speech into text and text into speech, and translates messages.</string>
+    <string name="consent_text_3">Supabase stores it, Vercel runs the website and Google delivers notifications. Sarvam AI turns speech into text and text into speech, translates messages, makes backup phone calls and reads photos of prescriptions. It may keep those photos for up to 45 days.</string>
     <string name="consent_title_4">You can change your mind</string>
     <string name="consent_text_4">Download your data or delete your account at any time in Settings.</string>
     <string name="consent_title_5">Not a doctor</string>
     <string name="consent_text_5">Sahay+ reminds and informs. It gives no medical advice. In an emergency, call 112.</string>
+
+    <!-- Backup calls -->
+    <string name="calls">Phone calls if you miss an alert</string>
+    <string name="calls_receiver">If a medicine is not marked after 30 minutes, an automated voice calls you. Calls have a monthly limit, so the alarm still matters most.</string>
+    <string name="calls_giver">If nobody reacts to an SOS for a minute, an automated voice calls you. Calls have a monthly limit, so keep notifications on.</string>
+    <string name="calls_phone">Your mobile number</string>
+    <string name="calls_wrong">Please enter a mobile number with ten digits.</string>
+    <string name="calls_save">Save</string>
 </resources>
