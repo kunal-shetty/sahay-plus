@@ -18,6 +18,7 @@ const UNIQUE: Record<string, string[][]> = {
   notifications: [['user_id', 'dedupe_key']],
   push_devices: [['address']],
   care_members: [['care_relationship_id', 'user_id']],
+  calls: [['kind', 'about', 'user_id']],
 };
 const DEFAULTS: Record<string, Row> = { messages: { is_read: false } };
 
