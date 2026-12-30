@@ -7,6 +7,8 @@
  * and multilingual phrases (Hindi/Hinglish).
  */
 
+import { dosesOf, isOpen } from "@/lib/doses";
+import { slotOf, type Dose } from "@/lib/schedule";
 import { type Medication, type TimeOfDay } from "@/lib/types";
 
 export interface VoiceMatchResult {
@@ -53,6 +55,23 @@ export function stringSimilarity(s1: string, s2: string): number {
     if (i > 0) costs[shorter.length] = lastValue;
   }
   return (longer.length - costs[shorter.length]) / longer.length;
+}
+
+const SLOT_WORDS: Record<TimeOfDay, string[]> = {
+  morning: ["morning", "breakfast", "subah", "saveraa", "first"],
+  afternoon: ["afternoon", "lunch", "dopahar", "noon", "midday"],
+  evening: ["evening", "night", "dinner", "bedtime", "shaam", "raat", "last"],
+};
+
+/** The dose of a medicine someone named by the part of the day, if they did. */
+export function doseSaid(med: Medication, text: string): Dose | undefined {
+  const cleaned = cleanText(text);
+  const slot = (Object.keys(SLOT_WORDS) as TimeOfDay[]).find((s) => SLOT_WORDS[s].some((w) => cleaned.includes(w)));
+  const said = dosesOf(med).filter((d) => {
+    const at = slotOf(d.time);
+    return (at === "night" ? "evening" : at) === slot;
+  });
+  return said.find(isOpen) ?? said[0];
 }
 
 /**
@@ -226,16 +245,9 @@ export function matchMedicationFromTranscript(
 
   // 4. Time of Day Reference Match
   // e.g. "I took my morning pill", "subah ki dawai"
-  const timeSlotKeywords: Record<TimeOfDay, string[]> = {
-    morning: ["morning", "breakfast", "subah", "saveraa", "first"],
-    afternoon: ["afternoon", "lunch", "dopahar", "noon", "midday"],
-    evening: ["evening", "night", "dinner", "bedtime", "shaam", "raat", "last"],
-  };
-
-  for (const [slot, keywords] of Object.entries(timeSlotKeywords) as [TimeOfDay, string[]][]) {
-    const hasSlotKeyword = keywords.some((kw) => cleaned.includes(kw));
-    if (hasSlotKeyword) {
-      const candidate = untakenMeds.find((m) => m.timeOfDay === slot) || medications.find((m) => m.timeOfDay === slot);
+  for (const slot of Object.keys(SLOT_WORDS) as TimeOfDay[]) {
+    if (SLOT_WORDS[slot].some((kw) => cleaned.includes(kw))) {
+      const candidate = untakenMeds.find((m) => doseSaid(m, rawTranscript)) || medications.find((m) => doseSaid(m, rawTranscript));
       if (candidate) {
         return {
           matchedMed: candidate,
