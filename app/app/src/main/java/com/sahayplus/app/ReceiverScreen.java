@@ -70,7 +70,7 @@ public class ReceiverScreen extends Screen {
         if (next != null) {
             String at = Day.clock(Json.str(next, "time"));
             this.<TextView>find(R.id.nextLabel).setText(Lang.s(Doses.at(next) > now ? R.string.next_at : Doses.current(next, now) ? R.string.take_now : R.string.not_noted, at));
-            this.<TextView>find(R.id.nextName).setText(Json.str(next, "name"));
+            Ui.whole(find(R.id.nextName), Json.str(next, "name"));
             Ui.text(find(R.id.nextDosage), Ui.join(Json.str(next, "dosage"), Json.str(next, "food")));
             Ui.text(find(R.id.nextAbout), Json.str(next, "about"));
             tap(R.id.took, () -> offer(next));
