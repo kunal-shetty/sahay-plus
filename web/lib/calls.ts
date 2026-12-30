@@ -69,6 +69,13 @@ export function readPhone(value: unknown): string {
     return `+91${digits}`;
 }
 
+/** Typed twice, because a wrong digit would ring a stranger. Nobody checks that the number is theirs. */
+export function readOwnPhone(first: unknown, again: unknown): string {
+    const phone = readPhone(first);
+    if (typeof again !== "string" || readPhone(again) !== phone) throw new HttpError(400, "The two numbers are not the same.");
+    return phone;
+}
+
 // ---- Money ----
 
 /** ₹3.50 a minute for the agent and ₹0.20 per 30 seconds for the line, both rounded up, plus 18% GST. */
