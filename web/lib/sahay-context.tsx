@@ -75,6 +75,8 @@ export interface SahayUser {
   care_code?: string
   /** The language messages are shown in. */
   language: Lang
+  /** Agreed to what Sahay+ keeps (lib/consent.ts). Nothing loads before that. */
+  consented: boolean
   /** The care circle currently open (for caregivers: the selected receiver). */
   care_relationship_id?: string
   /** Your access in the open circle. */
@@ -367,7 +369,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    const active = circles.filter((c) => c.status === 'active')
+    const active = profile.consent_version ? circles.filter((c) => c.status === 'active') : []
     setUser((current) => {
       const stored = typeof window !== 'undefined'
         ? localStorage.getItem(activeCircleKey(profile.id))
@@ -384,6 +386,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
         role: profile.role,
         care_code: profile.care_code || undefined,
         language: langOf(profile.language),
+        consented: !!profile.consent_version,
         care_relationship_id: chosen?.id,
         access: chosen?.access,
         circles,
