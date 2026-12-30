@@ -252,4 +252,9 @@
     <string name="calls_phone">तुमचा मोबाइल नंबर</string>
     <string name="calls_wrong">कृपया दहा अंकी मोबाइल नंबर टाका.</string>
     <string name="calls_save">सेव्ह करा</string>
+    <string name="calls_again">तोच नंबर पुन्हा</string>
+    <string name="calls_differ">दोन्ही नंबर सारखे नाहीत.</string>
+    <string name="calls_mine">हा तुमचा स्वतःचा फोन आहे का?</string>
+    <string name="calls_mine_about">%1$s\n\nएक ऑटोमॅटिक आवाज या नंबरवर फोन करेल. नंबर चुकीचा असेल, तर फोन अनोळखी व्यक्तीला जाईल.</string>
+    <string name="calls_mine_yes">हो, माझा आहे</string>
 </resources>
