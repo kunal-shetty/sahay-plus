@@ -25,6 +25,8 @@ The server's check needs `database/setup.sql`, see
 | A medicine is running low | Caregivers |
 | A new message | Everyone else in the circle |
 
+If nobody reacts, a [phone call](PHONE_CALLS.md) can follow.
+
 A change to the medicines also sends a silent message, so the receiver's phone
 updates its alarms.
 
