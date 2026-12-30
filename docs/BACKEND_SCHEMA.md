@@ -19,7 +19,7 @@ One row per account. `id` is the same as in Supabase `auth.users`.
 |--------|------|-------------|
 | `id` | UUID | Primary key |
 | `email` | CITEXT | Unique, case-insensitive |
-| `phone` | VARCHAR(20) | Phone number |
+| `phone` | VARCHAR(20) | Their own mobile number for backup calls; null means no calls |
 | `name` | VARCHAR(100) | Display name |
 | `nickname` | VARCHAR(100) | Name displayed to Caregiver/Care-receiver |
 | `role` | ENUM | `caregiver`, `care_receiver`, `pharmacist` (sign-up only offers the first two) |
@@ -334,6 +334,23 @@ Phones and browsers that get notifications. Only the API can read it.
 | `keys` | JSONB | Web push only |
 | `updated_at` | TIMESTAMP | Last registered |
 
+### 16. `calls`
+
+Backup phone calls. Only the API can read it. Rows are made by `book_call()`, which
+checks the monthly limit. They outlive accounts, without a name.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | UUID | Primary key |
+| `care_relationship_id` | UUID | FK → care_relationships; null once deleted |
+| `user_id` | UUID | Who was called; null once deleted |
+| `kind` | TEXT | `sos` or `dose` |
+| `about` | TEXT | The SOS, or the circle, day and time of the dose. Unique with `kind` and `user_id` |
+| `attempt_id` | TEXT | Sarvam's id for the call |
+| `status` | TEXT | `calling`, `answered`, `missed` or `failed` |
+| `cost` | NUMERIC(8,2) | Rupees; the most it can cost until the call has ended |
+| `created_at` | TIMESTAMP | When it was placed |
+
 ---
 
 ## API Endpoints
@@ -350,7 +367,7 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | POST | `/auth/register` | Create account (email, password, name, role); rate-limited |
 | POST | `/auth/session` | Android: `login`, `refresh` and `logout`; rate-limited |
 | GET | `/auth/me` | Current user and all their care circles |
-| PATCH | `/auth/me` | Change the person's `language`, or record their `consent` |
+| PATCH | `/auth/me` | Change the person's `language` or `phone` for calls, or record their `consent` |
 | DELETE | `/auth/me` | Delete the account; needs the `password` |
 | GET | `/auth/export` | Everything kept about the person, as a file |
 | POST | `/auth/password` | Email a password reset link. Same answer for an unknown address; rate-limited |
@@ -381,6 +398,8 @@ consent text (`requireConsent`).
 |--------|----------|-------------|
 | GET | `/medications` | List medications |
 | POST | `/medications` | Add medication |
+| GET | `/medications/scan` | Whether prescriptions can be read here; public |
+| POST | `/medications/scan` | A photo of a prescription to drafts (primary only); saves nothing; rate-limited |
 | GET | `/medications/:id` | Get medication |
 | PATCH | `/medications/:id` | Update medication |
 | DELETE | `/medications/:id` | Remove medication |
@@ -443,7 +462,7 @@ consent text (`requireConsent`).
 | Method | Endpoint | Description |
 | ------ | -------- | ----------- |
 | GET | `/health` | Whether the app, the late dose check and push work; public |
-| POST | `/cron/minute` | Looks for late doses; only the database's scheduler has the key |
+| POST | `/cron/minute` | Looks for late doses and places backup calls; only the database's scheduler has the key |
 
 ### Voice
 All use Sarvam AI, need `SARVAM_API_KEY`, and are rate-limited.
