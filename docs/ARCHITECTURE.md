@@ -7,6 +7,7 @@ flowchart LR
   W[Caregiver<br/>web app] -->|REST| API
   API[Next.js API on Vercel] -->|service role| DB[(Supabase<br/>Postgres and Auth)]
   DB -.->|Realtime, read only| W
+  DB -->|every minute| API
   API -->|speech to text| G[Groq]
   API -->|push| P[Firebase and Web Push]
   P -.-> R & C & W
@@ -29,6 +30,10 @@ it. If the answer gets lost it sends the action again, and the server recognises
 **Saved first, pushed second.** Each notification is a row in the database. Push
 only makes it arrive sooner, and phones also collect new rows by themselves.
 
+**The server watches the clock too.** Every minute the database calls
+`/api/cron/minute`, which looks for late doses, so nothing depends on a phone
+being on.
+
 **One time zone.** Days and medicine times are in Indian time (Asia/Kolkata) on
 the server and in both apps, whatever the device is set to.
 
@@ -50,7 +55,7 @@ sequenceDiagram
   P->>S: POST /api/sync, now or once online
   S->>S: Records the dose and the timeline event
   C->>S: Next refresh shows it as taken
-  Note over P,S: 15 minutes late: the phone reports it
+  Note over P,S: 15 minutes late: the phone reports it,<br/>and the server's own check finds it
   S->>C: "Not taken yet"
   Note over C: 30 minutes late: a caregiver's phone checks by itself
 ```
