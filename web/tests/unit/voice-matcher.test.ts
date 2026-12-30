@@ -95,3 +95,23 @@ describe('Voice Matcher - Elder Speech & Phonetic Processing', () => {
     expect(result.intent).toBe('unknown');
   });
 });
+
+describe('Voice Matcher - Hindi and Marathi', () => {
+  const med = (id: string, name: string): Medication => ({ id, name, dosage: '', timeOfDay: 'morning', time: '09:00', taken: false, lastUpdated: '' });
+  const meds = [med('1', 'Amlodipine'), med('2', 'Dolo 650')];
+  const said = (text: string) => matchMedicationFromTranscript(text, meds, meds[0]).matchedMed?.name ?? null;
+
+  it.each([
+    'maine dawa le li', 'Maine dawai kha li hai', 'haan le liya', 'dawa kha chuka hoon', 'ho gaya', 'ha',
+    'mi goli ghetli', 'aushadh ghetle', 'ho, ghetla', 'goli khalli', 'zala', 'jhala',
+    'yes I have taken it', 'I have already took it',
+  ])('"%s" means taken', (text) => expect(said(text)).toBe('Amlodipine'));
+
+  it.each(['maine Dolo le li', 'Dolo ghetli'])('"%s" means Dolo was taken', (text) => expect(said(text)).toBe('Dolo 650'));
+
+  it.each([
+    'maine Dolo nahi li', 'Dolo lena hai', 'Dolo lunga', 'Dolo bhool gaya', 'dawa khatam ho gayi', 'Dolo kab leni hai', 'Dolo kahan hai',
+    'Dolo ghetli nahi', 'goli ghyaychi ahe', 'Dolo visarlo', 'Dolo sampli', 'Dolo nantar ghein', 'Dolo kuthe ahe', 'Dolo pahije',
+    'kya ho raha hai', 'yeh kaun hai',
+  ])('"%s" records nothing', (text) => expect(said(text)).toBeNull());
+});
