@@ -57,16 +57,25 @@ export function stringSimilarity(s1: string, s2: string): number {
   return (longer.length - costs[shorter.length]) / longer.length;
 }
 
-const SLOT_WORDS: Record<TimeOfDay, string[]> = {
-  morning: ["morning", "breakfast", "subah", "saveraa", "first"],
-  afternoon: ["afternoon", "lunch", "dopahar", "noon", "midday"],
-  evening: ["evening", "night", "dinner", "bedtime", "shaam", "raat", "last"],
+/**
+ * Hindi and Marathi in Latin letters have no fixed spelling: "bhool", "bhul".
+ * This brings the common ones together.
+ */
+const plain = (text: string) =>
+  cleanText(text).replace(/a{2,}/g, "a").replace(/e{2,}|i{2,}/g, "i").replace(/o{2,}|u{2,}/g, "u").replace(/w/g, "v").replace(/jh|zh/g, "z");
+
+/** Parts of the day in English, and in plain() Hindi and Marathi. */
+const SLOTS: Record<TimeOfDay, RegExp> = {
+  morning: /\b(morning|breakfast|first|subah|savera|savere|sakal\w*|nashta|nashty\w*)\b/,
+  afternoon: /\b(afternoon|afternun|lunch|noon|nun|midday|dopahar|dupahar|dupar\w*)\b/,
+  evening: /\b(evening|night|tonight|dinner|bedtime|last|sham|sandhyakal\w*|rat|ratri\w*)\b/,
 };
+const slotSaid = (text: string) =>
+  (Object.keys(SLOTS) as TimeOfDay[]).find((s) => SLOTS[s].test(cleanText(text)) || SLOTS[s].test(plain(text)));
 
 /** The dose of a medicine someone named by the part of the day, if they did. */
 export function doseSaid(med: Medication, text: string): Dose | undefined {
-  const cleaned = cleanText(text);
-  const slot = (Object.keys(SLOT_WORDS) as TimeOfDay[]).find((s) => SLOT_WORDS[s].some((w) => cleaned.includes(w)));
+  const slot = slotSaid(text);
   const said = dosesOf(med).filter((d) => {
     const at = slotOf(d.time);
     return (at === "night" ? "evening" : at) === slot;
@@ -103,7 +112,6 @@ const AFFIRMATIONS = [
   "yes",
   "yeah",
   "yep",
-  "ha",
   "haan",
   "hanji",
   "yes i took it",
@@ -142,6 +150,14 @@ const AFFIRMATIONS = [
 const NOT_TAKEN =
   /\b(not|never|cannot|(?:did|have|has|do|does|could|ca|wo)n ?t|forgot|forget|missed|skip|skipped|later|will take|going to take|need|needs|refill|order|buy|should i|nahi|nahin|bhool)\b/;
 
+/** The same in plain() Hindi and Marathi: not, forgot, will take, need, finished, where, when. */
+const NOT_TAKEN_INDIAN =
+  /\b(nahi\w*|nhi|mat|nako|bhul\w*|visar\w*|chhut\w*|lunga|lungi|lenge|khaunga|khaungi|lena hai|leni hai|lene hai|khani hai|khana hai|ghe[iy]?in|ghenar\w*|ghya(ych\w*|yla)|chahiye|pahije|havi|mangva\w*|khat[a]?m|samp\w+|kahan|kaha hai|kuthe|kab|kadhi|kaun\w*|kont\w*|kal|udya|bad mein lu\w*)\b/;
+
+/** "I have taken it" in plain() Hindi and Marathi. */
+const TAKEN_INDIAN =
+  /\b(le|kha|pi) (li|liya|liye|lia|chuk\w+)\b|\b(dava|davai|goli|goliyan) (li|khayi|khai)\b|\b(ho gay[ai]|ghet[a]?l\w+|khall\w+|zal[aie]\w*)\b/;
+
 /**
  * Matches a spoken transcript against the patient's medications.
  */
@@ -160,7 +176,8 @@ export function matchMedicationFromTranscript(
   }
 
   const cleaned = cleanText(rawTranscript);
-  if (NOT_TAKEN.test(cleaned)) {
+  const indian = plain(rawTranscript);
+  if (NOT_TAKEN.test(cleaned) || NOT_TAKEN_INDIAN.test(indian)) {
     return {
       matchedMed: null,
       confidence: "high",
@@ -245,24 +262,22 @@ export function matchMedicationFromTranscript(
 
   // 4. Time of Day Reference Match
   // e.g. "I took my morning pill", "subah ki dawai"
-  for (const slot of Object.keys(SLOT_WORDS) as TimeOfDay[]) {
-    if (SLOT_WORDS[slot].some((kw) => cleaned.includes(kw))) {
-      const candidate = untakenMeds.find((m) => doseSaid(m, rawTranscript)) || medications.find((m) => doseSaid(m, rawTranscript));
-      if (candidate) {
-        return {
-          matchedMed: candidate,
-          confidence: "high",
-          intent: "mark_taken",
-          feedbackMessage: `Matched ${slot} dose: ${candidate.name}`,
-        };
-      }
+  const slot = slotSaid(rawTranscript);
+  if (slot) {
+    const candidate = untakenMeds.find((m) => doseSaid(m, rawTranscript)) || medications.find((m) => doseSaid(m, rawTranscript));
+    if (candidate) {
+      return {
+        matchedMed: candidate,
+        confidence: "high",
+        intent: "mark_taken",
+        feedbackMessage: `Matched ${slot} dose: ${candidate.name}`,
+      };
     }
   }
 
   // 5. Generic Affirmation ("I took it", "Done", "Dawa le li")
-  const isAffirmation = AFFIRMATIONS.some(
-    (aff) => cleaned === aff || cleaned.includes(aff) || cleaned.startsWith(aff) || cleaned.endsWith(aff)
-  );
+  // Whole words only: "ha" is not in "hai".
+  const isAffirmation = TAKEN_INDIAN.test(indian) || /^(ha|ho|hoy)( |$)/.test(cleaned) || AFFIRMATIONS.some((aff) => ` ${cleaned} `.includes(` ${aff} `));
 
   if (isAffirmation) {
     const targetMed = nextMed || untakenMeds[0] || medications[0];
@@ -277,8 +292,8 @@ export function matchMedicationFromTranscript(
   }
 
   // 6. Intent exists ("took", "had", "kha li") but medication name was uncertain
-  const hasTakingVerbs = ["took", "taken", "had", "gave", "swallowed", "drank", "le li", "kha li", "done", "pill", "tablet", "dawa"].some((v) =>
-    cleaned.includes(v)
+  const hasTakingVerbs = ["took", "taken", "had", "gave", "swallowed", "drank", "done"].some((v) =>
+    words.includes(v)
   );
 
   if (hasTakingVerbs) {
