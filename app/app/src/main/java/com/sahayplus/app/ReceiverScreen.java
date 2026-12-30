@@ -32,9 +32,9 @@ public class ReceiverScreen extends Screen {
         tap(R.id.great, () -> feel("great"));
         tap(R.id.okay, () -> feel("okay"));
         tap(R.id.notGreat, () -> feel("not_great"));
-        tap(R.id.newCode, () -> Ui.ask(requireContext(), "Get a new code?", "The old one stops working. People who are already with you stay.", "New code", this::renew));
+        tap(R.id.newCode, () -> Ui.ask(requireContext(), Lang.s(R.string.new_code_ask), Lang.s(R.string.new_code_about), Lang.s(R.string.new_code_yes), this::renew));
         tap(R.id.share, () -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "My Sahay+ care code is " + code()), null)));
+                .putExtra(Intent.EXTRA_TEXT, Lang.s(R.string.share_text, code())), null)));
         tap(R.id.speak, this::speak);
         tap(R.id.notesOff, () -> host().push(new MoreScreen()));
         tap(R.id.undo, () -> { Alarms.mark(requireContext(), Api.circle(), undo, false, true); forgetUndo.run(); });
@@ -53,8 +53,8 @@ public class ReceiverScreen extends Screen {
         Ui.show(find(R.id.today), c != null);
         this.<TextView>find(R.id.code).setText(code());
         TextView sos = find(R.id.sos);
-        sos.setText(Json.has(c, "sos") ? "Help alert is on" : "SOS, I need help");
-        if (c == null) { this.<TextView>find(R.id.progress).setText("Let's connect you with someone who cares for you."); return; }
+        sos.setText(Json.has(c, "sos") ? R.string.sos_on : R.string.sos_button);
+        if (c == null) { this.<TextView>find(R.id.progress).setText(R.string.connect_you); return; }
 
         long now = System.currentTimeMillis();
         List<JSONObject> doses = Doses.now(c, now);
@@ -62,11 +62,11 @@ public class ReceiverScreen extends Screen {
         Ui.show(find(R.id.next), next != null);
         int all = doses.size(), done = 0;
         for (JSONObject m : doses) if (m.optBoolean("taken")) done++;
-        this.<TextView>find(R.id.progress).setText(next != null ? done + " of " + all + " medicines taken" : all > 0 ? "All done for today. Take care."
-                : !Json.list(c, "medicines").isEmpty() ? "No medicines today. Take care." : "No medicines yet. " + Json.str(Json.obj(c, "primary"), "name") + " can add them.");
+        this.<TextView>find(R.id.progress).setText(next != null ? Lang.s(R.string.progress, done, all) : all > 0 ? Lang.s(R.string.all_done)
+                : !Json.list(c, "medicines").isEmpty() ? Lang.s(R.string.none_today) : Lang.s(R.string.none_yet, Json.str(Json.obj(c, "primary"), "name")));
         if (next != null) {
             String at = Day.clock(Json.str(next, "time"));
-            this.<TextView>find(R.id.nextLabel).setText(Doses.at(next) > now ? "Next, at " + at : Doses.current(next, now) ? "Take now, due " + at : "Not noted, was due " + at);
+            this.<TextView>find(R.id.nextLabel).setText(Lang.s(Doses.at(next) > now ? R.string.next_at : Doses.current(next, now) ? R.string.take_now : R.string.not_noted, at));
             this.<TextView>find(R.id.nextName).setText(Json.str(next, "name"));
             Ui.text(find(R.id.nextDosage), Ui.join(Json.str(next, "dosage"), Json.str(next, "food")));
             Ui.text(find(R.id.nextAbout), Json.str(next, "about"));
@@ -74,7 +74,7 @@ public class ReceiverScreen extends Screen {
         }
         JSONObject taken = Json.byId(Json.list(c, "medicines"), Doses.parts(undo)[0]);
         Ui.show(find(R.id.undoBar), taken != null);
-        if (taken != null) this.<TextView>find(R.id.undoText).setText(Json.str(taken, "name") + " taken");
+        if (taken != null) this.<TextView>find(R.id.undoText).setText(Lang.s(R.string.taken_name, Json.str(taken, "name")));
 
         ViewGroup list = find(R.id.list);
         list.removeAllViews();
@@ -82,22 +82,22 @@ public class ReceiverScreen extends Screen {
             // One missed hours ago isn't offered above, but may have been taken after all
             boolean missed = Doses.open(m) && !Doses.current(m, now) && (next == null || !Json.str(m, "key").equals(Json.str(next, "key")));
             String at = Json.str(m, "taken_at");
-            String state = m.optBoolean("taken") ? "Taken" + (at.isEmpty() ? "" : " at " + Day.clock(Day.ms(at))) : m.optBoolean("skipped") ? "Skipped" : Day.clock(Json.str(m, "time"));
-            Ui.row(list, m.optBoolean("taken") ? R.drawable.ic_check : R.drawable.ic_pill, m.optBoolean("taken") ? Ui.Tint.MINT : Ui.Tint.LILAC, Json.str(m, "name"), Ui.join(state, Json.str(m, "dosage")), missed ? "I took it" : null, () -> take(Json.str(m, "key")));
+            String state = m.optBoolean("taken") ? (at.isEmpty() ? Lang.s(R.string.taken) : Lang.s(R.string.taken_at, Day.clock(Day.ms(at)))) : m.optBoolean("skipped") ? Lang.s(R.string.skipped) : Day.clock(Json.str(m, "time"));
+            Ui.row(list, m.optBoolean("taken") ? R.drawable.ic_check : R.drawable.ic_pill, m.optBoolean("taken") ? Ui.Tint.MINT : Ui.Tint.LILAC, Json.str(m, "name"), Ui.join(state, Json.str(m, "dosage")), missed ? Lang.s(R.string.took) : null, () -> take(Json.str(m, "key")));
         }
         Ui.show(find(R.id.listTitle), list.getChildCount() > 0);
 
         String level = Json.str(Json.obj(c, "wellness"), "level");
         Ui.show(find(R.id.feelButtons), level.isEmpty());
-        this.<TextView>find(R.id.feelTitle).setText(level.isEmpty() ? "How are you feeling today?" : Ui.feeling(level) + ". Your caregivers can see it.");
+        this.<TextView>find(R.id.feelTitle).setText(level.isEmpty() ? Lang.s(R.string.how_feeling) : Lang.s(R.string.caregivers_see, Ui.feeling(level)));
         int unread = c.optInt("unread");
-        this.<TextView>find(R.id.messages).setText(unread > 0 ? "Messages (" + unread + " new)" : "Messages");
+        this.<TextView>find(R.id.messages).setText(unread > 0 ? Lang.s(R.string.messages_new, unread) : Lang.s(R.string.messages));
     }
     /** A dose that isn't due for a while is more likely a slip of the finger, so ask. */
     private void offer(JSONObject m) {
         String name = Json.str(m, "name");
         if (Doses.at(m) - System.currentTimeMillis() < EARLY) take(Json.str(m, "key"));
-        else Ui.ask(requireContext(), "Already took " + name + "?", "It's planned for " + Day.clock(Json.str(m, "time")) + ".", "Yes, I took it", () -> take(Json.str(m, "key")));
+        else Ui.ask(requireContext(), Lang.s(R.string.already_took, name), Lang.s(R.string.planned_for, Day.clock(Json.str(m, "time"))), Lang.s(R.string.yes_took), () -> take(Json.str(m, "key")));
     }
     private void take(String dose) {
         if (undo.equals(dose)) return;
@@ -123,30 +123,30 @@ public class ReceiverScreen extends Screen {
             host().allow(() -> {
                 if (gone()) return;
                 if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) speak();
-                else Ui.toast(requireContext(), "Allow the microphone in your phone's settings to use your voice.");
+                else Ui.toast(requireContext(), Lang.s(R.string.mic_denied));
             }, Manifest.permission.RECORD_AUDIO);
             return;
         }
         TextView b = find(R.id.speak);
         if (voice.on()) { voice.stop(); return; }
         if (!voice.start(requireContext(), live(f -> {
-            b.setText("Checking…");
+            b.setText(R.string.checking);
             b.setEnabled(false);
             JSONObject due = Alarms.due(), next = due != null ? due : Doses.next(Api.circle(), System.currentTimeMillis());
             JSONObject with = Json.of("circle", Json.str(Api.circle(), "id"), "next", Json.str(next, "id"));
             Api.run(() -> { try { return Api.form("/api/voice/intake", f, "audio/mp4", with); } finally { Voice.drop(f); } }, live(o -> { rest(b); heard(o); }), e -> { if (!gone()) { rest(b); Ui.toast(requireContext(), e.getMessage()); } });
-        }))) { Ui.toast(requireContext(), "The microphone is busy. Try again."); return; }
-        b.setText("Listening… tap when done");
+        }))) { Ui.toast(requireContext(), Lang.s(R.string.mic_busy)); return; }
+        b.setText(R.string.listening);
     }
     private void rest(TextView b) { b.setText(R.string.speak); b.setEnabled(true); }
     private void heard(JSONObject o) {
         JSONObject m = Json.obj(o, "medicine");
         String text = Json.str(o, "text").trim();
-        if (m.length() == 0) Ui.toast(requireContext(), text.isEmpty() ? "I didn't hear anything. Try again." : "I heard \"" + text + "\". Say the medicine's name, or tap the button.");
+        if (m.length() == 0) Ui.toast(requireContext(), text.isEmpty() ? Lang.s(R.string.heard_nothing) : Lang.s(R.string.heard, text));
         else {
             JSONObject dose = Doses.meant(Api.circle(), Json.str(m, "id"), Json.str(m, "date"), Json.str(m, "time"), System.currentTimeMillis());
-            if (dose == null) Ui.toast(requireContext(), Json.str(m, "name") + " isn't planned for today.");
-            else if (dose.optBoolean("taken")) Ui.toast(requireContext(), Json.str(m, "name") + " is already noted.");
+            if (dose == null) Ui.toast(requireContext(), Lang.s(R.string.not_today, Json.str(m, "name")));
+            else if (dose.optBoolean("taken")) Ui.toast(requireContext(), Lang.s(R.string.already_noted, Json.str(m, "name")));
             else offer(dose);
         }
     }
