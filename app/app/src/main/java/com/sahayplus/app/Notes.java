@@ -120,10 +120,10 @@ final class Notes {
     static void clear(Context c) { NotificationManagerCompat.from(c).cancelAll(); }
 
     // ---- From this phone ----
-    /** Rings for one medicine, or stops ringing when it's null. Called often, so it leaves a ringing one alone. */
+    /** Rings for one dose, or stops ringing when it's null. Called often, so it leaves a ringing one alone. */
     static void medicine(Context c, JSONObject m, long now) {
         Doses.Stage stage = m == null ? Doses.Stage.NONE : Alarms.stage(m);
-        String id = Json.str(m, "id"), tag = MEDICINE + stage + ":" + id;
+        String dose = Json.str(m, "key"), tag = MEDICINE + stage + ":" + dose;
         boolean showing = false;
         for (StatusBarNotification n : c.getSystemService(NotificationManager.class).getActiveNotifications()) {
             if (n.getTag() == null || !n.getTag().startsWith(MEDICINE)) continue;
@@ -136,9 +136,9 @@ final class Notes {
         NotificationCompat.Builder b = builder(c, !ring ? STILL : stage == Doses.Stage.LOUD ? LOUD : GENTLE, "Time for " + Json.str(m, "name"), about)
                 .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true).setAutoCancel(false).setContentIntent(screen)
-                .setDeleteIntent(Alarms.button(c, false, id)) // swiping it away is a snooze, not a "no"
-                .addAction(0, "I took it", Alarms.button(c, true, id))
-                .addAction(0, "In " + Doses.SNOOZE + " minutes", Alarms.button(c, false, id));
+                .setDeleteIntent(Alarms.button(c, false, dose)) // swiping it away is a snooze, not a "no"
+                .addAction(0, "I took it", Alarms.button(c, true, dose))
+                .addAction(0, "In " + Doses.SNOOZE + " minutes", Alarms.button(c, false, dose));
         if (ring) b.setFullScreenIntent(screen, true);
         Notification n = b.build();
         if (ring) n.flags |= Notification.FLAG_INSISTENT;
