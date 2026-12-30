@@ -3,11 +3,16 @@
  * @description Helper functions to detect overdue medications and format delay durations.
  */
 
+import { allDoses, planOf } from "@/lib/doses";
+import { momentOf, slotOf, timesOf, type Dose } from "@/lib/schedule";
 import { type Medication, type TimelineEvent, formatTime12h } from "@/lib/types";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 export interface OverdueMedInfo {
   medication: Medication;
-  scheduledMinutes: number;
+  dose: Dose;
+  /** Different for every planned dose. */
+  key: string;
   scheduledTimeFormatted: string;
   delayMinutes: number;
   delayFormatted: string;
@@ -32,25 +37,20 @@ export interface HabitPatternAnalysis {
   overallStabilityScore: number | null; // 0-100
 }
 
-/**
- * Returns scheduled time in minutes from midnight for a medication.
- */
-export function getScheduledMinutes(med: Medication): number {
-  if (med.time) {
-    const parts = med.time.split(":");
-    if (parts.length >= 2) {
-      const h = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10);
-      if (!isNaN(h) && !isNaN(m)) {
-        return h * 60 + m;
-      }
-    }
-  }
+const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
-  // Fallback defaults based on time of day slot
-  if (med.timeOfDay === "morning") return 8 * 60; // 08:00 AM
-  if (med.timeOfDay === "afternoon") return 13 * 60; // 01:00 PM
-  return 19 * 60; // 07:00 PM
+/** "HH:MM" in India, whatever the device is set to. */
+const clockOf = (moment: Date) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(moment);
+
+/** Minutes from one clock time to another, the short way round: 23:30 to 00:10 is 40. */
+const minutesPast = (planned: string, at: string) =>
+  ((minutesOf(at) - minutesOf(planned) + 720 + 1440) % 1440) - 720;
+
+/** The band of the insights a time belongs to. Night counts as evening. */
+function bandOf(time: string): "morning" | "afternoon" | "evening" {
+  const slot = slotOf(time);
+  return slot === "night" ? "evening" : slot;
 }
 
 /**
@@ -76,27 +76,20 @@ export function getOverdueMeds(
   medications: Medication[],
   thresholdMinutes = 30
 ): OverdueMedInfo[] {
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
   const overdueList: OverdueMedInfo[] = [];
 
-  for (const med of medications) {
-    if (med.taken) continue;
+  for (const { med, dose, key } of allDoses(medications)) {
+    if (dose.taken || dose.skipped) continue;
 
-    const scheduledMinutes = getScheduledMinutes(med);
-    const delayMinutes = currentMinutes - scheduledMinutes;
+    const delayMinutes = Math.floor((Date.now() - momentOf(dose.date, dose.time)) / 60_000);
 
     // Check if overdue by at least thresholdMinutes, up to 12 hours late
     if (delayMinutes >= thresholdMinutes && delayMinutes <= 12 * 60) {
-      const scheduledFormatted = med.time
-        ? formatTime12h(med.time)
-        : `${med.timeOfDay.charAt(0).toUpperCase() + med.timeOfDay.slice(1)}`;
-
       overdueList.push({
         medication: med,
-        scheduledMinutes,
-        scheduledTimeFormatted: scheduledFormatted,
+        dose,
+        key,
+        scheduledTimeFormatted: formatTime12h(dose.time),
         delayMinutes,
         delayFormatted: formatDelay(delayMinutes),
       });
@@ -135,39 +128,21 @@ export function computeHabitPatternInsights(
 
   // 1. Tally scheduled medications per slot
   medications.forEach((med) => {
-    const slot = med.timeOfDay;
-    if (slotsData[slot]) {
-      slotsData[slot].scheduled += windowDays;
-      if (med.taken) {
-        slotsData[slot].taken += 1;
-        slotsData[slot].onTime += 1;
-      }
-    }
+    const plan = planOf(med);
+    const days = plan.weekdays?.length ? Math.round((windowDays * plan.weekdays.length) / 7) : windowDays;
+    for (const time of timesOf(plan)) slotsData[bandOf(time)].scheduled += days;
   });
 
   // 2. Analyze timeline intake events
   recentEvents.forEach((event) => {
     if (event.type === "medication_taken") {
-      const eventDate = new Date(event.timestamp);
-      const hour = eventDate.getHours();
-      const minute = eventDate.getMinutes();
-      const eventMinutes = hour * 60 + minute;
-
-      // Determine slot based on intake hour
-      let slot: "morning" | "afternoon" | "evening" = "morning";
-      if (hour >= 12 && hour < 17) slot = "afternoon";
-      else if (hour >= 17 || hour < 4) slot = "evening";
-
       const matchedMed = medications.find((m) => m.id === event.medicationId);
-      const scheduledMinutes = matchedMed
-        ? getScheduledMinutes(matchedMed)
-        : slot === "morning"
-        ? 8 * 60
-        : slot === "afternoon"
-        ? 13 * 60
-        : 20 * 60;
-
-      const delay = Math.max(0, eventMinutes - scheduledMinutes);
+      if (!matchedMed) return; // removed since, so there is no time to compare with
+      const at = clockOf(new Date(event.timestamp));
+      // The planned time it is closest to, also across midnight.
+      const [closest] = timesOf(planOf(matchedMed)).sort((a, b) => Math.abs(minutesPast(a, at)) - Math.abs(minutesPast(b, at)));
+      const slot = bandOf(closest);
+      const delay = Math.max(0, minutesPast(closest, at));
       slotsData[slot].taken += 1;
       slotsData[slot].delays.push(delay);
 
