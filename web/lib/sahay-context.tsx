@@ -31,6 +31,8 @@ import {
   defaultAppData,
 } from './types'
 import { mergeThread, toThread } from '@/lib/messages'
+import { allDoses, doseNow, isOpen, planOf, scheduleFromRow, withDose, withRow } from '@/lib/doses'
+import { daysLeft, dosesOn, type Planned } from '@/lib/schedule'
 import { api, type CircleSummary } from './api'
 import { authFetch } from './auth-fetch'
 import { toLocalDateString } from './utils'
@@ -143,8 +145,8 @@ interface SahayContextValue {
   ) => void
   /** Removes a medication from the system. */
   removeMedication: (id: string) => void
-  /** Marks a medication as taken or skipped. */
-  markMedicationTaken: (id: string, taken: boolean) => void
+  /** Marks one dose as taken or skipped. Without a dose it means the one closest to now. */
+  markMedicationTaken: (id: string, taken: boolean, dose?: { date: string; time: string }) => void
   /** Updates the number of days remaining before a medication refill is needed. */
   updateRefillStatus: (id: string, daysLeft: number) => void
 
@@ -295,6 +297,16 @@ async function currentHandoverId(crId: string): Promise<string | null> {
 }
 
 /** The API stores only a medicine's id on an event; fill in its name for display. */
+/** The parts of a plan the server saves. */
+const scheduleToSave = (p: Planned) => ({
+  times: p.times || [],
+  weekdays: p.weekdays || [],
+  start_date: p.start_date || null,
+  end_date: p.end_date || null,
+  stock: p.stock ?? null,
+  per_dose: p.per_dose ?? 1,
+})
+
 function withMedicationNames(events: TimelineEvent[], medications: Medication[]): TimelineEvent[] {
   const names = new Map(medications.map((m) => [m.id, m.name]))
   return events.map((e) =>
@@ -575,7 +587,6 @@ export function SahayProvider({ children }: { children: ReactNode }) {
         yesterdayDate.setDate(yesterdayDate.getDate() - 1)
         const yesterday = toLocalDateString(yesterdayDate)
 
-        let takenMedIds = new Set<string>()
         let allLogs: any[] = []
         try {
           // Fetch all medication logs for this care relationship
@@ -585,11 +596,6 @@ export function SahayProvider({ children }: { children: ReactNode }) {
           if (logsRes.ok) {
             const logsPayload = await logsRes.json()
             allLogs = logsPayload?.logs || []
-            takenMedIds = new Set(
-              allLogs
-                .filter((l: any) => l.date === today && l.taken)
-                .map((l: any) => String(l.medication_id))
-            )
           }
         } catch {
           // best-effort
@@ -604,7 +610,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
             const mId = String(log.medication_id)
             if (d) {
               if (!logsByDate.has(d)) logsByDate.set(d, new Set())
-              logsByDate.get(d)!.add(mId)
+              logsByDate.get(d)!.add(`${mId} ${log.time || ''}`) // one for every dose
             }
             if (!logsByMed.has(mId)) logsByMed.set(mId, [])
             logsByMed.get(mId)!.push(log)
@@ -648,7 +654,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
 
         setData((prev) => {
           const rawMeds = medsRes.status === 'fulfilled' ? (medsRes.value?.medications || (Array.isArray(medsRes.value) ? medsRes.value : [])) : []
-          const totalMedsCount = rawMeds.length || prev.medications.length || 1
+          const plannedOnDay = (date: string) =>
+            rawMeds.reduce((sum: number, m: any) => sum + dosesOn(m, date).length, 0)
 
           const medsWithTaken = (medsRes.status === 'fulfilled'
             ? rawMeds.map((m: any) => {
@@ -702,10 +709,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
                 id: mId,
                 name: m.name,
                 dosage: m.dosage,
-                timeOfDay: m.time_of_day as TimeOfDay,
-                time: m.time || undefined,
+                ...scheduleFromRow(m),
                 notes: finalNotes,
-                taken: takenMedIds.has(mId),
                 lastUpdated: m.updated_at || m.created_at,
                 refillDaysLeft: m.refill_days_left ?? undefined,
                 pharmacistNote: m.pharmacist_note || undefined,
@@ -716,14 +721,10 @@ export function SahayProvider({ children }: { children: ReactNode }) {
                 foodInstruction,
                 streak: medStreak,
                 totalTaken: totalTaken,
-                lastTaken: latestLog?.taken_at || latestLog?.date || (takenMedIds.has(mId) ? today : undefined),
+                lastTaken: latestLog?.taken_at || latestLog?.date || undefined,
               }
             })
-            : prev.medications.map((m) => ({
-              ...m,
-              taken: takenMedIds.has(m.id) || m.taken,
-              lastTaken: takenMedIds.has(m.id) ? today : m.lastTaken,
-            }))
+            : prev.medications
           )
 
           // Merge day closures from API with any active dates recorded in medication_logs
@@ -741,14 +742,15 @@ export function SahayProvider({ children }: { children: ReactNode }) {
           for (const c of existingClosures) {
             closureDateMap.set(c.date, c)
           }
-          for (const [dateStr, takenMedsSet] of logsByDate.entries()) {
+          for (const [dateStr, takenDoses] of logsByDate.entries()) {
             if (!closureDateMap.has(dateStr)) {
+              const planned = Math.max(plannedOnDay(dateStr), takenDoses.size)
               closureDateMap.set(dateStr, {
                 date: dateStr,
                 closedAt: dateStr,
-                allTaken: takenMedsSet.size >= totalMedsCount,
-                totalMeds: totalMedsCount,
-                takenCount: takenMedsSet.size,
+                allTaken: takenDoses.size >= planned,
+                totalMeds: planned,
+                takenCount: takenDoses.size,
               })
             }
           }
@@ -937,6 +939,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
       const newMed: Medication = {
         ...med,
         id: tempId,
+        doses: [], // the server says which of today's still count
         taken: false,
         lastUpdated: new Date().toISOString(),
       }
@@ -966,11 +969,9 @@ export function SahayProvider({ children }: { children: ReactNode }) {
             care_relationship_id: crId,
             name: med.name,
             dosage: med.dosage,
-            time_of_day: med.timeOfDay,
-            time: med.time,
+            ...scheduleToSave(med.plan ?? planOf(newMed)),
             notes: encodedNotes,
             simple_explanation: med.simpleExplanation,
-            refill_days_left: med.refillDaysLeft,
             pharmacist_note: med.pharmacistNote,
           })
           if (res?.medication?.id) {
@@ -985,7 +986,9 @@ export function SahayProvider({ children }: { children: ReactNode }) {
             setData((prev) => ({
               ...prev,
               medications: prev.medications.map((m) =>
-                m.id === tempId ? { ...m, id: realId } : m
+                m.id === tempId
+                  ? { ...m, id: realId, ...scheduleFromRow(res.medication), refillDaysLeft: res.medication.refill_days_left ?? undefined }
+                  : m
               ),
             }))
             broadcastCareSync('medication_change', { action: 'add', id: res.medication.id })
@@ -1028,10 +1031,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
       const dbUpdates: Record<string, any> = {}
       if (updates.name !== undefined) dbUpdates.name = updates.name
       if (updates.dosage !== undefined) dbUpdates.dosage = updates.dosage
-      if (updates.timeOfDay !== undefined) dbUpdates.time_of_day = updates.timeOfDay
-      if (updates.time !== undefined) dbUpdates.time = updates.time
+      if (updates.plan) Object.assign(dbUpdates, scheduleToSave(updates.plan))
       if (updates.simpleExplanation !== undefined) dbUpdates.simple_explanation = updates.simpleExplanation
-      if (updates.refillDaysLeft !== undefined) dbUpdates.refill_days_left = updates.refillDaysLeft
       if (updates.pharmacistNote !== undefined) dbUpdates.pharmacist_note = updates.pharmacistNote
 
       const notesToEncode = updates.notes !== undefined ? updates.notes : existing?.notes
@@ -1046,6 +1047,12 @@ export function SahayProvider({ children }: { children: ReactNode }) {
       if (Object.keys(dbUpdates).length > 0) {
         safeApiCall(async () => {
           const res = await api.medications.update(id, dbUpdates)
+          if (res?.medication) {
+            setData((prev) => ({
+              ...prev,
+              medications: prev.medications.map((m) => (m.id === id ? withRow(m, res.medication) : m)),
+            }))
+          }
           broadcastCareSync('medication_change', { action: 'update', id })
           if (doseNote && crIdRef.current) {
             await api.timeline.create({
@@ -1081,8 +1088,9 @@ export function SahayProvider({ children }: { children: ReactNode }) {
   /**
    * Marks a medication as taken or skipped and saves it. The server tells the other caregivers.
    */
-  const markMedicationTaken = useCallback((id: string, taken: boolean) => {
+  const markMedicationTaken = useCallback((id: string, taken: boolean, dose?: { date: string; time: string }) => {
     const med = data.medications.find((m) => m.id === id)
+    const which = dose ?? (med && doseNow(med))
 
     setData((prev) => {
       const newTimeline: TimelineEvent = {
@@ -1096,8 +1104,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
       return {
         ...prev,
         medications: prev.medications.map((m) =>
-          m.id === id
-            ? { ...m, taken, lastUpdated: new Date().toISOString() }
+          m.id === id && which
+            ? { ...withDose(m, which, taken, new Date().toISOString()), lastUpdated: new Date().toISOString() }
             : m
         ),
         timeline: [...prev.timeline, newTimeline],
@@ -1106,13 +1114,13 @@ export function SahayProvider({ children }: { children: ReactNode }) {
 
     if (taken) {
       safeApiCall(async () => {
-        const res = await api.medications.take(id)
+        const res = await api.medications.take(id, which)
         broadcastCareSync('intake_change', { id, taken: true })
         return res
       })
     } else {
       safeApiCall(async () => {
-        const res = await api.medications.skip(id)
+        const res = await api.medications.skip(id, which)
         broadcastCareSync('intake_change', { id, taken: false })
         return res
       })
@@ -1131,7 +1139,16 @@ export function SahayProvider({ children }: { children: ReactNode }) {
           : med
       ),
     }))
-    safeApiCall(() => api.medications.update(id, { refill_days_left: daysLeft }))
+    safeApiCall(async () => {
+      const res = await api.medications.update(id, { refill_days_left: daysLeft })
+      if (res?.medication) {
+        setData((prev) => ({
+          ...prev,
+          medications: prev.medications.map((m) => (m.id === id ? withRow(m, res.medication) : m)),
+        }))
+      }
+      return res
+    })
   }, [])
 
   /**
@@ -1256,44 +1273,31 @@ export function SahayProvider({ children }: { children: ReactNode }) {
   const closeDay = useCallback(() => {
     const today = toLocalDateString()
     setData((prev) => {
-      const takenCount = prev.medications.filter((m) => m.taken).length
+      // Shown at once; the server counts the doses itself.
+      const doses = allDoses(prev.medications).filter((d) => d.dose.date === today)
+      const takenCount = doses.filter((d) => d.dose.taken).length
       const newClosure: DayClosure = {
         date: today,
         closedAt: new Date().toISOString(),
-        allTaken: takenCount === prev.medications.length,
-        totalMeds: prev.medications.length,
+        allTaken: takenCount === doses.length,
+        totalMeds: doses.length,
         takenCount,
       }
       const newEvent: TimelineEvent = {
         id: generateId(),
         type: 'day_closed',
         timestamp: new Date().toISOString(),
-        note: `Day closed with ${takenCount}/${prev.medications.length} taken`,
+        note: `Day closed with ${takenCount}/${doses.length} taken`,
         actor: 'caregiver',
       }
 
       const crId = getCareRelId()
       if (crId) {
-        safeApiCall(() =>
-          api.day.close({
-            care_relationship_id: crId,
-            all_taken: takenCount === prev.medications.length,
-            total_meds: prev.medications.length,
-            taken_count: takenCount,
-          })
-        )
+        safeApiCall(() => api.day.close({ care_relationship_id: crId }))
       }
 
       return {
         ...prev,
-        // Auto-decrement refill countdown by 1 day for medications taken today
-        medications: prev.medications.map((m) => ({
-          ...m,
-          refillDaysLeft:
-            m.taken && m.refillDaysLeft !== undefined && m.refillDaysLeft > 0
-              ? m.refillDaysLeft - 1
-              : m.refillDaysLeft,
-        })),
         dayClosures: [newClosure, ...prev.dayClosures.filter((c) => c.date !== today)],
         timeline: [...prev.timeline, newEvent],
       }
@@ -1334,8 +1338,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
     }
     if (data.caregiver?.roleStatus === 'away') return null
 
-    const pendingMeds = data.medications.filter((m) => !m.taken)
-    if (pendingMeds.length === 0) return null
+    if (!allDoses(data.medications).some((d) => isOpen(d.dose))) return null
 
     const careReceiverName = data.careReceiver?.name || 'them'
     return `You might want to check in with ${careReceiverName}`
@@ -1593,7 +1596,6 @@ export function SahayProvider({ children }: { children: ReactNode }) {
   const getWeeklyAdherence = useCallback(() => {
     const today = toLocalDateString()
     const days: { day: string; taken: number; total: number }[] = []
-    const totalMeds = data.medications.length || 1
 
     for (let i = 6; i >= 0; i--) {
       const d = new Date()
@@ -1605,27 +1607,23 @@ export function SahayProvider({ children }: { children: ReactNode }) {
 
       // If it's today and not closed, check currently taken medications
       if (dateStr === today) {
-        const todayTaken = (data.medications || []).filter((m) => m.taken).length
+        const todayTaken = allDoses(data.medications).filter((d) => d.dose.date === today && d.dose.taken).length
         taken = Math.max(taken, todayTaken)
       }
 
       // If taken is still 0, check timeline events for that date
       if (taken === 0) {
-        const timelineMeds = new Set<string>()
-        for (const e of data.timeline || []) {
-          if (e.type === 'medication_taken' && toLocalDateString(e.timestamp) === dateStr) {
-            if (e.medicationId) timelineMeds.add(e.medicationId)
-          }
-        }
-        if (timelineMeds.size > 0) {
-          taken = timelineMeds.size
-        }
+        taken = new Set(
+          (data.timeline || [])
+            .filter((e) => e.type === 'medication_taken' && e.medicationId && toLocalDateString(e.timestamp) === dateStr)
+            .map((e) => e.medicationId)
+        ).size
       }
 
       days.push({
         day: d.toLocaleDateString('en', { weekday: 'short' }),
         taken,
-        total: closure?.totalMeds || totalMeds,
+        total: closure?.totalMeds || Math.max(taken, data.medications.reduce((n, m) => n + dosesOn(planOf(m), dateStr).length, 0)),
       })
     }
     return days
@@ -1641,8 +1639,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
         (e) => e.type === 'medication_taken' && String(e.medicationId) === String(medId)
       ).length
       const total = med?.totalTaken || timelineCount || (med?.taken ? 1 : 0)
-      const totalDays = data.dayClosures.length || data.totalDaysTracked || 1
-      const adherenceRate = Math.min(100, Math.round((total / totalDays) * 100))
+      const planned = med ? data.dayClosures.reduce((n, c) => n + dosesOn(planOf(med), c.date).length, 0) : 0
+      const adherenceRate = Math.min(100, Math.round((total / Math.max(planned, total, 1)) * 100))
 
       return {
         streak: med?.streak || (med?.taken ? 1 : 0),
@@ -1924,8 +1922,9 @@ export function SahayProvider({ children }: { children: ReactNode }) {
         avgAdherence = Math.round((takenEvents / totalRecordedEvents) * 100)
         adherenceDetail = { taken: takenEvents, scheduled: totalRecordedEvents, closedDays: 0 }
       } else {
-        const totalMeds = data.medications.length || 1
-        const takenMeds = data.medications.filter(m => m.taken).length
+        const doses = allDoses(data.medications)
+        const totalMeds = doses.length || 1
+        const takenMeds = doses.filter((d) => d.dose.taken).length
         avgAdherence = Math.round((takenMeds / totalMeds) * 100)
         adherenceDetail = { taken: takenMeds, scheduled: totalMeds, closedDays: 0 }
       }
@@ -2018,21 +2017,13 @@ export function SahayProvider({ children }: { children: ReactNode }) {
     const today = toLocalDateString()
 
     try {
-      const [medsRes, logsRes, timelineRes, wellnessRes, handoverRes, msgsRes] = await Promise.allSettled([
+      const [medsRes, timelineRes, wellnessRes, handoverRes, msgsRes] = await Promise.allSettled([
         api.medications.list(crId),
-        authFetch(`/api/medication-logs?care_relationship_id=${crId}&date=${today}`).then((r) => (r.ok ? r.json() : null)),
         api.timeline.list(crId),
         api.wellness.list(crId),
         api.handover.current(crId),
         api.messages.list(crId),
       ])
-
-      const takenMedIds = new Set<string>()
-      if (logsRes.status === 'fulfilled' && logsRes.value?.logs) {
-        for (const l of logsRes.value.logs) {
-          if (l.taken) takenMedIds.add(String(l.medication_id))
-        }
-      }
 
       let freshHandover: HandoverInfo | undefined = undefined
       if (handoverRes.status === 'fulfilled') {
@@ -2078,10 +2069,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
               id: mId,
               name: m.name,
               dosage: m.dosage,
-              timeOfDay: m.time_of_day as TimeOfDay,
-              time: m.time || undefined,
+              ...scheduleFromRow(m),
               notes: finalNotes,
-              taken: takenMedIds.has(mId),
               lastUpdated: m.updated_at || m.created_at,
               refillDaysLeft: m.refill_days_left ?? undefined,
               pharmacistNote: m.pharmacist_note || undefined,
@@ -2092,14 +2081,9 @@ export function SahayProvider({ children }: { children: ReactNode }) {
               foodInstruction,
               streak: prevMed?.streak || 0,
               totalTaken: prevMed?.totalTaken || 0,
-              lastTaken: takenMedIds.has(mId) ? today : prevMed?.lastTaken,
+              lastTaken: (m.doses || []).findLast((d: any) => d.taken)?.taken_at || prevMed?.lastTaken,
             }
           })
-        } else {
-          updatedMeds = prev.medications.map((m) => ({
-            ...m,
-            taken: takenMedIds.has(m.id),
-          }))
         }
 
         const updatedTimeline = timelineRes.status === 'fulfilled'
@@ -2186,25 +2170,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
                 ? prev.timeline
                 : [newEvent, ...prev.timeline]
 
-              // If event is medication intake, also update the local medication taken status
-              let updatedMeds = prev.medications
-              if (raw.type === 'medication_taken' && raw.medication_id) {
-                const mId = String(raw.medication_id)
-                updatedMeds = prev.medications.map((m) =>
-                  m.id === mId ? { ...m, taken: true, lastTaken: raw.created_at } : m
-                )
-              } else if (raw.type === 'medication_skipped' && raw.medication_id) {
-                const mId = String(raw.medication_id)
-                updatedMeds = prev.medications.map((m) =>
-                  m.id === mId ? { ...m, taken: false } : m
-                )
-              }
-
-              return {
-                ...prev,
-                medications: updatedMeds,
-                timeline: withMedicationNames(updatedTimeline, updatedMeds),
-              }
+              // Which dose it was comes with medication_logs, below.
+              return { ...prev, timeline: withMedicationNames(updatedTimeline, prev.medications) }
             })
           } else if (payload.eventType === 'UPDATE' && payload.new) {
             const raw = payload.new as any
@@ -2233,12 +2200,10 @@ export function SahayProvider({ children }: { children: ReactNode }) {
               id: mId,
               name: raw.name,
               dosage: raw.dosage,
-              timeOfDay: raw.time_of_day as TimeOfDay,
-              time: raw.time || undefined,
+              ...scheduleFromRow(raw),
               notes: raw.notes || undefined,
-              taken: false,
               lastUpdated: raw.updated_at || raw.created_at || new Date().toISOString(),
-              refillDaysLeft: raw.refill_days_left ?? undefined,
+              refillDaysLeft: daysLeft(raw) ?? undefined,
               pharmacistNote: raw.pharmacist_note || undefined,
               simpleExplanation: raw.simple_explanation || undefined,
               streak: 0,
@@ -2260,13 +2225,10 @@ export function SahayProvider({ children }: { children: ReactNode }) {
               medications: prev.medications.map((m) => {
                 if (m.id !== mId) return m
                 return {
-                  ...m,
+                  ...withRow(m, raw),
                   name: raw.name ?? m.name,
                   dosage: raw.dosage ?? m.dosage,
-                  timeOfDay: (raw.time_of_day as TimeOfDay) ?? m.timeOfDay,
-                  time: raw.time !== undefined ? raw.time : m.time,
                   notes: raw.notes !== undefined ? raw.notes : m.notes,
-                  refillDaysLeft: raw.refill_days_left !== undefined ? (raw.refill_days_left ?? undefined) : m.refillDaysLeft,
                   pharmacistNote: raw.pharmacist_note !== undefined ? raw.pharmacist_note : m.pharmacistNote,
                   simpleExplanation: raw.simple_explanation !== undefined ? raw.simple_explanation : m.simpleExplanation,
                   lastUpdated: raw.updated_at || new Date().toISOString(),
@@ -2298,27 +2260,17 @@ export function SahayProvider({ children }: { children: ReactNode }) {
           if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new) {
             const raw = payload.new as any
             const mId = String(raw.medication_id)
-            const today = toLocalDateString()
-            const isToday = raw.date === today
-            const isTaken = Boolean(raw.taken)
-
-            if (isToday) {
-              setData((prev) => {
-                if (!prev.medications.some((m) => m.id === mId)) return prev
-                return {
-                  ...prev,
-                  medications: prev.medications.map((m) => {
-                    if (m.id !== mId) return m
-                    return {
-                      ...m,
-                      taken: isTaken,
-                      lastTaken: isTaken ? (raw.taken_at || raw.date || m.lastTaken) : m.lastTaken,
-                      lastUpdated: new Date().toISOString(),
-                    }
-                  }),
-                }
-              })
-            }
+            setData((prev) => {
+              if (!prev.medications.some((m) => m.id === mId)) return prev
+              return {
+                ...prev,
+                medications: prev.medications.map((m) =>
+                  m.id === mId
+                    ? { ...withDose(m, raw, Boolean(raw.taken), raw.taken_at), lastUpdated: new Date().toISOString() }
+                    : m
+                ),
+              }
+            })
           }
         }
       )
