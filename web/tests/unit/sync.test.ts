@@ -15,7 +15,7 @@ const RECEIVER = id(1), PRIMARY = id(2), MEMBER = id(3), PENDING = id(4), STRANG
 const CIRCLE = id(10), OTHER_CIRCLE = id(11);
 const MORNING = id(20), EVENING = id(21), FOREIGN = id(22);
 
-const person = (uid: string, name: string, role: string) => ({ id: uid, email: `${name}@x.com`, name, nickname: null, role, care_code: null });
+const person = (uid: string, name: string, role: string) => ({ id: uid, email: `${name}@x.com`, name, nickname: null, role, care_code: null, consent_version: 1 });
 const med = (mid: string, name: string, time: string, more = {}) => ({
   id: mid, care_relationship_id: CIRCLE, name, dosage: '5mg', time_of_day: 'morning', time, notes: null,
   simple_explanation: null, refill_days_left: 20, is_active: true, created_at: '2026-11-01T00:00:00Z', ...more,
