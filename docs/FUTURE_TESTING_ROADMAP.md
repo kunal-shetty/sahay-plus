@@ -6,9 +6,9 @@ What the tests cover today, and what is worth adding next.
 
 | Layer | Runner | Tests | Covers |
 | --- | --- | :---: | --- |
-| Unit | Vitest (`web/tests/unit/`) | 60 | API authorization, the message thread, everything the Android app sends (in-memory database), push, voice matching (including Hindi), overdue timing, refill countdown, medicine metadata |
-| End-to-end | Playwright (`web/tests/e2e/`) | 26 | Onboarding, sign-in, care code linking, most caregiver pages, notification settings, safety alerts, day closure, role redirects |
-| Android unit | JUnit (`app/app/src/test/`) | 14 | When alarms ring, late doses, offline changes, jolt detection |
+| Unit | Vitest (`web/tests/unit/`) | 137 | API authorization, the message thread, everything the Android app sends (in-memory database), push, voice matching (including Hindi and Marathi), translation, spoken reminders, the database scripts, overdue timing, refill countdown, medicine metadata |
+| End-to-end | Playwright (`web/tests/e2e/`) | 30 | Onboarding, sign-in, care code linking, most caregiver pages, notification settings, safety alerts, day closure, role redirects |
+| Android unit | JUnit (`app/app/src/test/`) | 23 | When alarms ring, late doses, offline changes, jolt detection, texts in every language |
 
 The end-to-end tests mock the API (`web/tests/e2e/helpers/mock-api.ts`), so they
 don't exercise the real routes or the database.
