@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
 import { useSahay } from "@/lib/sahay-context";
+import { inDemo } from "@/lib/demo-mode";
 import { whenText } from "@/lib/doses";
 import { type Medication } from "@/lib/types";
 import { getLocalMedMeta } from "@/lib/medication-meta";
@@ -47,7 +48,7 @@ export default function PharmacistPage() {
   const [refillScope, setRefillScope] = useState<"low_stock" | "all">("low_stock");
 
   useEffect(() => {
-    setDeliveryAddress(localStorage.getItem(ADDRESS_KEY) || "");
+    if (!inDemo()) setDeliveryAddress(localStorage.getItem(ADDRESS_KEY) || "");
   }, []);
 
   const chemistName = data.pharmacist?.name || "";
@@ -100,9 +101,10 @@ export default function PharmacistPage() {
   const handleSaveAddress = () => {
     const address = addressInput.trim();
     setDeliveryAddress(address);
+    setEditingAddress(false);
+    if (inDemo()) return;
     if (address) localStorage.setItem(ADDRESS_KEY, address);
     else localStorage.removeItem(ADDRESS_KEY);
-    setEditingAddress(false);
   };
 
   const handleCopy = async () => {
