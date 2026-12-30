@@ -55,6 +55,10 @@ On the website:
 Messages in another language are translated for you, and you can always see the
 original. Choose your language under Settings, or under More in the app.
 
+**Scan a prescription.** The primary caregiver can tap **Scan prescription** on the
+website's Home and take a photo. Compare every medicine with the paper before you
+add it. Reading by computer makes mistakes, and nothing is saved until you add it.
+
 If you care for more than one person, switch between them at the top of Home.
 
 ## Your account
@@ -62,6 +66,9 @@ If you care for more than one person, switch between them at the top of Home.
 - **Forgot your password?** Tap that on the sign-in screen. The email has a link to
   choose a new one. Phones that are signed in stay signed in, so alarms keep ringing.
 - **Your data.** Under Settings you can download it, or delete your account for good.
+- **Phone calls.** If calls are set up, add your number under Settings. Caregivers are
+  called about an SOS nobody reacts to, the care receiver about a dose that stays
+  open. Calls have a monthly limit, so never count on them alone.
 - **Updates.** The app says when there is a new version. Install it over the old
   one. Don't remove the old one first, or alarms stop until you sign in again.
 
@@ -76,5 +83,6 @@ every dose taken, and caregivers are told when 3 days or less remain.
 | --- | --- |
 | 0 minutes | The care receiver's phone rings softly |
 | 15 minutes | It rings louder, and the caregivers are told if the phone is online |
+| 30 minutes | The care receiver gets a phone call, if they added their number |
 | 30 minutes | A caregiver's phone checks by itself, in case the other phone is off |
 | 3 hours | The reminder leaves the screen; the dose stays marked as not taken |
