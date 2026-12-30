@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import { AccountSettings } from "@/components/caregiver/account-settings";
 import { LanguageSettings } from "@/components/caregiver/language-settings";
 import { NotificationSettings } from "@/components/caregiver/notification-settings";
 import { useSahay } from "@/lib/sahay-context";
@@ -148,6 +149,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </section>
+
+        <AccountSettings />
 
         <section className={cn(card, "divide-y divide-border px-6 lg:col-span-2")}>
           <div className="flex items-center justify-between gap-4 py-5">
