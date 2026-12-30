@@ -23,6 +23,9 @@ Android app. **Caregivers** look after them from the Android app or the website.
 
 - **Medicine time.** The phone rings, even when it is locked or offline. Tap
   "I took it", say it aloud, or ask to be reminded in 10 minutes.
+- **Language.** Choose English, Hindi or Marathi on the first screen, or later
+  under Settings. The alarm screen also says out loud which medicine to take. That
+  can be turned off under Settings.
 - **How you feel.** Pick one of the faces each morning. A note is optional.
 - **Messages.** Everyone in the care team sees the same conversation.
 - **SOS.** Tap it, and there are 10 seconds to cancel. Then every caregiver is
@@ -46,6 +49,9 @@ On the website:
 | Print or send a summary for a doctor | Doctor prep |
 | Order a refill on WhatsApp | Pharmacist |
 | Approve people, mark yourself away, hand over care | Roles & status |
+
+Messages in another language are translated for you, and you can always see the
+original. Choose your language under Settings, or under More in the app.
 
 If you care for more than one person, switch between them at the top of Home.
 
