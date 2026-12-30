@@ -18,7 +18,7 @@ vi.setConfig({ testTimeout: 30_000 }); // one test starts Postgres
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const RECEIVER = id(1), PRIMARY = id(2), MEMBER = id(3), STRANGER = id(4), CIRCLE = id(10), PILL = id(20);
-const person = (uid: string, name: string, role: string, language: string) => ({ id: uid, email: `${name}@x.com`, name, nickname: null, role, care_code: null, language });
+const person = (uid: string, name: string, role: string, language: string) => ({ id: uid, email: `${name}@x.com`, name, nickname: null, role, care_code: null, language, consent_version: 1 });
 const member = (user_id: string, member_role: string) => ({
   id: `${user_id}-m`, care_relationship_id: CIRCLE, user_id, member_role, status: 'active', created_at: '2026-11-01T00:00:00Z',
   care_relationships: { id: CIRCLE, caregiver_id: PRIMARY, care_receiver_id: RECEIVER },
