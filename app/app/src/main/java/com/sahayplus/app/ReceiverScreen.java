@@ -24,7 +24,9 @@ public class ReceiverScreen extends Screen {
     public ReceiverScreen() { super(R.layout.screen_receiver); }
     @Override void ready() {
         find(R.id.hero).setClipToOutline(true);
+        if (Ui.large(find(R.id.brand))) this.<TextView>find(R.id.brand).setText(""); // Settings needs the room
         Ui.stack(find(R.id.links));
+        Ui.stack(find(R.id.feelButtons));
         tap(R.id.sos, () -> { Help.start(); host().push(new HelpScreen()); });
         tap(R.id.messages, () -> host().push(new MessagesScreen()));
         tap(R.id.call, () -> Ui.call(requireContext(), Api.circle()));
