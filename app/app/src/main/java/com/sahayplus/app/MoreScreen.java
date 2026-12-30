@@ -3,23 +3,27 @@ package com.sahayplus.app;
 import android.Manifest;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
-import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.List;
 
-/** Settings for both sides: what the phone needs to be allowed, the care team, contacts, and signing out. */
+/** Settings for both sides: this phone, the care team, contacts, and the account. */
 public class MoreScreen extends Screen {
     private List<JSONObject> team;
     private String of = "";
+    private final ActivityResultLauncher<String> place = registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), this::save);
 
     public MoreScreen() { super(R.layout.screen_more); }
     @Override int tab() { return R.id.nav_more; }
@@ -39,6 +43,7 @@ public class MoreScreen extends Screen {
     @Override public void onResume() { super.onResume(); draw(); } // back from the phone's settings
     @Override void draw() {
         permissions();
+        account();
         JSONObject c = Api.circle();
         boolean active = Json.str(c, "status").equals("active"), mine = Json.str(c, "access").equals("primary");
         String id = Json.str(c, "id");
@@ -96,20 +101,16 @@ public class MoreScreen extends Screen {
         }).show();
     }
 
-    // ---- What the phone must allow ----
+    // ---- This phone ----
     private void permissions() {
         ViewGroup list = find(R.id.permissions);
         list.removeAllViews();
         android.content.Context c = requireContext();
-        boolean receiver = Api.receiver(), notes = Notes.allowed(c);
-        Ui.row(list, R.drawable.ic_bell, notes ? Ui.Tint.MINT : Ui.Tint.ROSE, Lang.s(R.string.notifications), Lang.s(notes ? R.string.on : receiver ? R.string.notes_off_receiver : R.string.notes_off_giver), Lang.s(notes ? R.string.sounds : R.string.turn_on), () -> {
-            if (notes || Build.VERSION.SDK_INT < 33) settings();
-            else host().allowNotifications(() -> {
-                if (!Notes.allowed(c) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) settings(); // the system won't ask again
-                Alarms.update(c, false);
-                if (!gone()) draw();
-            });
-        });
+        boolean receiver = Api.receiver();
+        String version = Update.ready(c);
+        if (!version.isEmpty()) Ui.row(list, R.drawable.ic_alert, Ui.Tint.SUN, Lang.s(R.string.update), Lang.s(R.string.update_about, version), Lang.s(R.string.update_get), () -> Health.open(c, Update.page()));
+        int bad = Health.problems(c);
+        Ui.row(list, R.drawable.ic_bell, bad == 0 ? Ui.Tint.MINT : Ui.Tint.ROSE, Lang.s(R.string.health), bad == 0 ? Lang.s(R.string.health_ok) : Lang.s(R.string.health_bad, bad), Lang.s(R.string.health_open), () -> host().push(new HealthScreen()));
         Ui.row(list, R.drawable.ic_message, Ui.Tint.LILAC, Lang.s(receiver ? R.string.language : R.string.language_messages), Lang.name(), Lang.s(R.string.change), () ->
                 new MaterialAlertDialogBuilder(c).setTitle(receiver ? R.string.language : R.string.language_messages)
                         .setSingleChoiceItems(Lang.NAMES, java.util.Arrays.asList(Lang.IDS).indexOf(Lang.chosen()), (d, i) -> { d.dismiss(); Lang.choose(Lang.IDS[i]); })
@@ -117,18 +118,42 @@ public class MoreScreen extends Screen {
         if (!receiver) return;
         boolean spoken = Speech.on();
         Ui.row(list, R.drawable.ic_mic, spoken ? Ui.Tint.MINT : Ui.Tint.LILAC, Lang.s(R.string.spoken), Lang.s(spoken ? R.string.spoken_on : R.string.off), Lang.s(spoken ? R.string.turn_off : R.string.turn_on), () -> { Speech.turn(!spoken); draw(); });
-        if (!Alarms.exact(c)) Ui.row(list, R.drawable.ic_alarm, Ui.Tint.ROSE, Lang.s(R.string.exact), Lang.s(R.string.exact_off), Lang.s(R.string.turn_on), () -> {
-            if (Build.VERSION.SDK_INT >= 31) open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + c.getPackageName())));
-        });
-        if (!Notes.fullScreen(c)) Ui.row(list, R.drawable.ic_shield, Ui.Tint.ROSE, Lang.s(R.string.full_screen), Lang.s(R.string.full_screen_off), Lang.s(R.string.turn_on), () -> {
-            if (Build.VERSION.SDK_INT >= 34) open(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.getPackageName())));
-        });
         boolean place = Help.mayLocate(c);
         Ui.row(list, R.drawable.ic_pin, Ui.Tint.LILAC, Lang.s(R.string.location), Lang.s(place ? R.string.location_on : R.string.off), place ? null : Lang.s(R.string.turn_on), () ->
                 host().allow(() -> { if (!gone()) draw(); }, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION));
     }
-    private void settings() { open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().getPackageName())); }
-    private void open(Intent i) {
-        try { startActivity(i); } catch (android.content.ActivityNotFoundException e) { Ui.toast(requireContext(), Lang.s(R.string.open_settings)); }
+
+    // ---- The account ----
+    private void account() {
+        ViewGroup list = find(R.id.account);
+        list.removeAllViews();
+        android.content.Context c = requireContext();
+        Ui.row(list, R.drawable.ic_share, Ui.Tint.SKY, Lang.s(R.string.data), Lang.s(R.string.data_about), Lang.s(R.string.data_save), () -> {
+            try { place.launch("sahay-data.json"); } catch (android.content.ActivityNotFoundException e) { Ui.toast(c, Lang.s(R.string.data_failed)); }
+        });
+        Ui.row(list, R.drawable.ic_shield, Ui.Tint.MINT, Lang.s(R.string.privacy), Lang.s(R.string.privacy_about), Lang.s(R.string.health_open), () -> Health.open(c, new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.API_URL + "/privacy"))));
+        Ui.row(list, R.drawable.ic_out, Ui.Tint.ROSE, Lang.s(R.string.delete), Lang.s(R.string.delete_about), Lang.s(R.string.delete_yes), () -> {
+            View v = LayoutInflater.from(c).inflate(R.layout.ask_password, null);
+            new MaterialAlertDialogBuilder(c).setTitle(R.string.delete).setMessage(Api.receiver() ? R.string.delete_receiver : R.string.delete_giver).setView(v)
+                    .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.delete_yes, (d, w) -> {
+                        String password = ((TextView) v.findViewById(R.id.password)).getText().toString();
+                        if (password.isEmpty()) Ui.toast(c, Lang.s(R.string.need_password));
+                        else Api.delete(password, e -> { if (!gone()) Ui.toast(c, e.getMessage()); });
+                    }).show();
+        });
+    }
+    /** Where to put the file, once they have chosen. */
+    private void save(Uri to) {
+        if (to == null) return;
+        android.content.Context c = Api.app();
+        Api.run(() -> {
+            Outbox.flush();
+            byte[] all = Api.download("/api/auth/export");
+            try (OutputStream out = c.getContentResolver().openOutputStream(to, "wt")) {
+                if (out == null) throw new IOException("No file");
+                out.write(all);
+            } catch (IOException e) { throw new Api.Failure(-1, Lang.s(R.string.data_failed)); }
+            return true;
+        }, ok -> Ui.toast(c, Lang.s(R.string.data_saved)), e -> Ui.toast(c, e.getMessage()));
     }
 }
