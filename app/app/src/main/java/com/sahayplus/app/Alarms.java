@@ -36,46 +36,56 @@ public class Alarms extends BroadcastReceiver {
         if (receiver) Notes.medicine(c, due(), now);
         set(c, next, receiver);
     }
-    /** The medicine the receiver should be reminded of right now, or null. */
+    /** The dose the receiver should be reminded of right now, or null. */
     static JSONObject due() {
         return Api.receiver() ? Doses.due(Api.circle(), System.currentTimeMillis(), Alarms::quietUntil) : null;
     }
-    static long at(JSONObject medicine) { return Doses.at(medicine, Day.of(System.currentTimeMillis())); }
-    static Doses.Stage stage(JSONObject medicine) {
-        return Doses.stage(System.currentTimeMillis(), at(medicine), quietUntil(Json.str(medicine, "id")));
+    static Doses.Stage stage(JSONObject dose) {
+        return Doses.stage(System.currentTimeMillis(), Doses.at(dose), quietUntil(Json.str(dose, "key")));
     }
 
-    // ---- What has been snoozed and reported today ----
+    // ---- Which doses have been snoozed and reported ----
     private static JSONObject state() {
         JSONObject s;
         try { s = new JSONObject(Api.prefs().getString(STATE, "{}")); } catch (org.json.JSONException e) { s = new JSONObject(); }
-        return Json.str(s, "date").equals(Day.today()) ? s : Json.of("date", Day.today(), "quiet", new JSONObject(), "reported", new JSONObject());
+        // Yesterday's still matter: a snooze may cross midnight
+        String since = Day.of(System.currentTimeMillis()).minusDays(1).toString();
+        return Json.of("quiet", recent(Json.obj(s, "quiet"), since), "reported", recent(Json.obj(s, "reported"), since));
     }
-    private static long quietUntil(String medicine) { return Json.obj(state(), "quiet").optLong(medicine); }
-    private static void quiet(Context c, String medicine, long until) {
+    private static JSONObject recent(JSONObject byDose, String since) {
+        JSONObject out = new JSONObject();
+        for (java.util.Iterator<String> i = byDose.keys(); i.hasNext(); ) {
+            String key = i.next(), parts[] = Doses.parts(key);
+            if (parts.length == 3 && parts[1].compareTo(since) >= 0) Json.put(out, key, byDose.opt(key));
+        }
+        return out;
+    }
+    private static long quietUntil(String dose) { return Json.obj(state(), "quiet").optLong(dose); }
+    private static void quiet(Context c, String dose, long until) {
         JSONObject s = state();
-        Json.put(Json.obj(s, "quiet"), medicine, until);
+        Json.put(Json.obj(s, "quiet"), dose, until);
         Api.prefs().edit().putString(STATE, s.toString()).apply();
         update(c, false);
         Api.onChange.run();
     }
-    static void snooze(Context c, String medicine) { quiet(c, medicine, System.currentTimeMillis() + Doses.SNOOZE * Day.MINUTE); }
-    /** No more ringing today. The dose stays open, so caregivers still hear if it's not taken. */
-    static void dismiss(Context c, String medicine) { quiet(c, medicine, Long.MAX_VALUE); }
+    static void snooze(Context c, String dose) { quiet(c, dose, System.currentTimeMillis() + Doses.SNOOZE * Day.MINUTE); }
+    /** No more ringing for this one. The dose stays open, so caregivers still hear if it's not taken. */
+    static void dismiss(Context c, String dose) { quiet(c, dose, Long.MAX_VALUE); }
     private static void report(JSONObject circle, long now, int after) {
-        for (JSONObject m : Doses.late(circle, now, after)) {
+        for (JSONObject d : Doses.late(circle, now, after)) {
             JSONObject s = state(), reported = Json.obj(s, "reported");
-            String id = Json.str(m, "id");
-            if (reported.optBoolean(id)) continue;
-            Json.put(reported, id, true);
+            String key = Json.str(d, "key");
+            if (reported.optBoolean(key)) continue;
+            Json.put(reported, key, true);
             Api.prefs().edit().putString(STATE, s.toString()).apply();
-            Outbox.add("missed", Json.str(circle, "id"), "medication_id", id);
+            Outbox.add("missed", Json.str(circle, "id"), "medication_id", Json.str(d, "id"), "date", Json.str(d, "date"), "time", Json.str(d, "time"));
         }
     }
-    static void take(Context c, JSONObject circle, String medicine) { mark(c, circle, medicine, true, false); }
+    static void take(Context c, JSONObject circle, String dose) { mark(c, circle, dose, true, false); }
     /** Taken, or not: `undo` makes it due again, otherwise it's skipped on purpose. */
-    static void mark(Context c, JSONObject circle, String medicine, boolean taken, boolean undo) {
-        Outbox.add("dose", Json.str(circle, "id"), "medication_id", medicine, "taken", taken, "undo", undo);
+    static void mark(Context c, JSONObject circle, String dose, boolean taken, boolean undo) {
+        String[] p = Doses.parts(dose);
+        Outbox.add("dose", Json.str(circle, "id"), "medication_id", p[0], "date", p[1], "time", p[2], "taken", taken, "undo", undo);
         update(c, false);
     }
 
@@ -83,10 +93,10 @@ public class Alarms extends BroadcastReceiver {
     private static PendingIntent intent(Context c, String action) {
         return PendingIntent.getBroadcast(c, 0, new Intent(c, Alarms.class).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
-    /** A button on the medicine notification. The request code keeps one medicine's button from changing another's. */
-    static PendingIntent button(Context c, boolean taken, String medicine) {
-        Intent i = new Intent(c, Alarms.class).setAction(taken ? TAKEN : SNOOZE).putExtra("id", medicine).putExtra("day", Day.today());
-        return PendingIntent.getBroadcast(c, medicine.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    /** A button on the medicine notification. The request code keeps one dose's button from changing another's. */
+    static PendingIntent button(Context c, boolean taken, String dose) {
+        Intent i = new Intent(c, Alarms.class).setAction(taken ? TAKEN : SNOOZE).putExtra("dose", dose);
+        return PendingIntent.getBroadcast(c, dose.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     /** False on Android 12 when the person has switched exact alarms off. */
     static boolean exact(Context c) { return Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms(); }
@@ -109,13 +119,12 @@ public class Alarms extends BroadcastReceiver {
 
     @Override public void onReceive(Context c, Intent i) {
         if (!Api.loggedIn()) return;
-        String action = String.valueOf(i.getAction()), id = String.valueOf(i.getStringExtra("id"));
-        boolean today = Day.today().equals(i.getStringExtra("day"));
+        String action = String.valueOf(i.getAction()), dose = i.getStringExtra("dose");
         switch (action) {
-            case TAKEN: // yesterday's notification must not mark today's dose
-                if (today && Api.circle() != null) take(c, Api.circle(), id); else update(c, false);
+            case TAKEN:
+                if (dose != null && Api.circle() != null) take(c, Api.circle(), dose); else update(c, false);
                 break;
-            case SNOOZE: if (today) snooze(c, id); else update(c, false); break;
+            case SNOOZE: if (dose != null) snooze(c, dose); else update(c, false); break;
             case CHECK: Check.over(c); break;
             default: Check.restore(c); update(c, false); // also after a restart, an update or a new time, which lose or move alarms
         }
