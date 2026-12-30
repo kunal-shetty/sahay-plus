@@ -9,6 +9,7 @@ import React from "react";
 import type { Metadata, Viewport } from "next";
 import { Nunito } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { ConsentGate } from "@/components/consent-screen";
 import { SahayProvider } from "@/lib/sahay-context";
 import "./globals.css";
 
@@ -53,7 +54,9 @@ export default function RootLayout({
       <body
         className={`${nunito.variable} font-sans antialiased min-h-screen bg-background text-foreground`}
       >
-        <SahayProvider>{children}</SahayProvider>
+        <SahayProvider>
+          <ConsentGate>{children}</ConsentGate>
+        </SahayProvider>
         {/* The analytics script is only served on Vercel; elsewhere it 404s. */}
         {process.env.VERCEL && <Analytics />}
       </body>
