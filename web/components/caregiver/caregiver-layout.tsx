@@ -20,6 +20,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { DemoBar } from "@/components/caregiver/demo-bar";
 import { cn } from "@/lib/utils";
 
 interface NavItemProps {
@@ -223,6 +224,7 @@ export function CaregiverLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area - Independently scrollable */}
       <main ref={mainRef} className="flex-1 h-full min-w-0 overflow-y-auto pt-14 lg:pt-0 print:pt-0 print:h-auto print:overflow-visible">
+        <DemoBar />
         {children}
       </main>
     </div>
