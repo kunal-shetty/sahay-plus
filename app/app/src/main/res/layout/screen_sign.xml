@@ -21,6 +21,7 @@
         </com.google.android.material.textfield.TextInputLayout>
         <TextView android:id="@+id/error" style="@style/T" android:textColor="@color/bad" android:layout_marginTop="10dp" android:accessibilityLiveRegion="assertive" android:visibility="gone" />
         <com.google.android.material.button.MaterialButton android:id="@+id/go" style="@style/Btn" android:text="@string/sign_in" android:layout_marginTop="20dp" app:icon="@drawable/ic_next" app:iconGravity="textEnd" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/forgot" style="@style/Btn.Text" android:text="@string/forgot" android:layout_gravity="center" android:layout_marginTop="8dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/swap" style="@style/Btn.Text" android:text="@string/create_an_account" android:layout_gravity="center" android:layout_marginTop="8dp" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
