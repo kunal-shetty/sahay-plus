@@ -8,7 +8,7 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/notesOff" style="@style/Card" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/card_sun" android:visibility="gone">
                 <ImageView android:layout_width="28dp" android:layout_height="28dp" android:importantForAccessibility="no" android:src="@drawable/ic_bell" app:tint="@color/warn" />
-                <TextView style="@style/T.Strong" android:text="@string/notes_off" android:layout_width="0dp" android:layout_weight="1" android:textColor="@color/warn" android:layout_marginStart="14dp" />
+                <TextView android:id="@+id/notesOffText" style="@style/T.Strong" android:text="@string/notes_off" android:layout_width="0dp" android:layout_weight="1" android:textColor="@color/warn" android:layout_marginStart="14dp" />
             </LinearLayout>
             <FrameLayout android:id="@+id/hero" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/card_soft">
                 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:src="@drawable/art_hero" android:scaleType="centerCrop" />
