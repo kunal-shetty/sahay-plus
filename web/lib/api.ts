@@ -7,6 +7,7 @@
 
 import { authFetch } from "./auth-fetch";
 import type { Lang } from "./language";
+import type { Draft } from "./prescription";
 
 const BASE = "/api";
 
@@ -25,7 +26,8 @@ async function request<T>(
     options?: RequestInit
 ): Promise<T> {
     const headers = new Headers(options?.headers);
-    if (options?.body && !headers.has("Content-Type")) {
+    // A form sets its own, with the boundary in it
+    if (options?.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
         headers.set("Content-Type", "application/json");
     }
     const res = await authFetch(`${BASE}${endpoint}`, { ...options, headers });
@@ -49,11 +51,15 @@ export const api = {
             request<{ user: any }>("/auth/register", { method: "POST", body: JSON.stringify(data) }),
 
         /** The signed-in user's profile and every care circle they belong to. */
-        me: () => request<{ user: any; circles: CircleSummary[] }>("/auth/me"),
+        me: () => request<{ user: any; circles: CircleSummary[]; calls?: boolean }>("/auth/me"),
 
         /** The language this person reads messages in. */
         setLanguage: (language: Lang) =>
             request<{ user: any }>("/auth/me", { method: "PATCH", body: JSON.stringify({ language }) }),
+
+        /** The number for backup calls; empty means no calls. */
+        setPhone: (phone: string) =>
+            request<{ user: { phone: string | null } }>("/auth/me", { method: "PATCH", body: JSON.stringify({ phone }) }),
 
         /** Agrees to the text of this version (lib/consent.ts). */
         consent: (consent: number, language: Lang) =>
@@ -170,6 +176,17 @@ export const api = {
             notes?: string; simple_explanation?: string; pharmacist_note?: string;
         }) =>
             request<{ medication: any }>("/medications", { method: "POST", body: JSON.stringify(data) }),
+
+        /** Whether prescriptions can be read here. */
+        canScan: () => request<{ ready: boolean }>("/medications/scan"),
+
+        /** Reads a photo of a prescription. Nothing is saved. */
+        scan: (careRelationshipId: string, photo: Blob) => {
+            const form = new FormData();
+            form.append("care_relationship_id", careRelationshipId);
+            form.append("photo", photo, "page.jpg");
+            return request<{ medicines: Draft[] }>("/medications/scan", { method: "POST", body: form });
+        },
 
         /**
          * Updates medication details.
