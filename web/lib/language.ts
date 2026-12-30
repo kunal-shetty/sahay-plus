@@ -48,3 +48,17 @@ export function reminderText(lang: Lang, med: { name: string; dosage?: string | 
     }[lang];
     return parts.filter(Boolean).join(" ");
 }
+
+/** The main caregiver left or was replaced, and someone else is it now. */
+export const newMainCaregiver = (name: string): Record<Lang, { title: string; body: string }> => ({
+    en: { title: "New main caregiver", body: `${name} now manages your medicines.` },
+    hi: { title: "नए मुख्य देखभाल करने वाले", body: `अब आपकी दवाएँ ${name} सँभालेंगे।` },
+    mr: { title: "नवीन मुख्य काळजीवाहक", body: `आता तुमच्या औषधांची काळजी ${name} घेतील.` },
+});
+
+/** The last caregiver left. Nobody would get an SOS, so this must be plain. */
+export const noCaregiver = (name: string): Record<Lang, { title: string; body: string }> => ({
+    en: { title: "You have no caregiver now", body: `${name} left. No one gets your SOS until someone enters your care code. Your reminders still ring.` },
+    hi: { title: "अब आपके साथ कोई देखभाल करने वाला नहीं है", body: `${name} चले गए हैं। जब तक कोई आपका केयर कोड नहीं डालता, आपका SOS किसी को नहीं मिलेगा। दवा के अलार्म बजते रहेंगे।` },
+    mr: { title: "आता तुमच्यासोबत कोणीही काळजीवाहक नाही", body: `${name} यांनी Sahay+ सोडले आहे. कोणी तुमचा केअर कोड टाकेपर्यंत तुमचा SOS कोणालाही मिळणार नाही. औषधांचे अलार्म वाजत राहतील.` },
+});
