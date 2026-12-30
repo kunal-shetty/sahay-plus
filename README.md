@@ -12,7 +12,7 @@ Care receivers and caregivers both use the Android app. Caregivers can also use
 the web app; care receivers can't.
 
 The web app and API are Next.js, React, Tailwind CSS and Supabase. The Android
-app is native Java. Voice and translation use Sarvam AI.
+app is native Java. Voice, translation, prescription scans and backup calls use Sarvam AI.
 
 ![The caregiver's home page: late medicines, today's doses and the morning check-in](docs/images/web-dashboard.png)
 
@@ -36,7 +36,8 @@ You need Node 22.12 or newer and a Supabase project.
 
 1. Copy `web/.env.example` to `web/.env` and add your keys: `NEXT_PUBLIC_SUPABASE_URL`,
    `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and
-   `SARVAM_API_KEY` for voice, spoken reminders and translated messages (optional). `NEXT_PUBLIC_DEMO_MODE=true` is optional and shows
+   `SARVAM_API_KEY` for voice, spoken reminders, translated messages and prescription
+   scans (optional). `NEXT_PUBLIC_DEMO_MODE=true` is optional and shows
    the test alarm and simulated alert buttons in a production build.
 2. In the Supabase SQL editor run `database/setup.sql`. It creates everything,
    in a new project or an existing one, and keeps the data that is there.
