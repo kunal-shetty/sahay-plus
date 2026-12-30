@@ -15,7 +15,7 @@ import java.util.List;
 
 /** The conversation everyone in the care circle shares. */
 public class MessagesScreen extends Screen {
-    private static final String[] QUICK = {"Feeling good today", "Can you call me?", "Need help with refill", "All done for the day"};
+    private static final int[] QUICK = {R.string.quick_good, R.string.quick_call, R.string.quick_refill, R.string.quick_done};
     private String shown = "";
 
     public MessagesScreen() { super(R.layout.screen_messages); }
@@ -36,7 +36,8 @@ public class MessagesScreen extends Screen {
         ViewGroup quick = find(R.id.quick);
         Ui.show((View) quick.getParent(), Api.receiver() && on());
         quick.removeAllViews();
-        for (String s : QUICK) {
+        for (int id : QUICK) {
+            String s = Lang.s(id);
             TextView b = (TextView) LayoutInflater.from(requireContext()).inflate(R.layout.quick, quick, false);
             b.setText(s);
             b.setOnClickListener(v -> say(s));
@@ -51,7 +52,7 @@ public class MessagesScreen extends Screen {
         if (Notes.reading && c != null && c.optInt("unread") > 0) { Outbox.add("read", Json.str(c, "id")); return; } // which draws again
         List<JSONObject> all = Json.list(path() == null ? null : Api.saved(path()), "messages");
         StringBuilder key = new StringBuilder();
-        for (JSONObject m : all) key.append(Json.str(m, "id")).append(Outbox.has(Json.str(m, "id")) ? "…" : "");
+        for (JSONObject m : all) key.append(Json.str(m, "id")).append(Outbox.has(Json.str(m, "id")) ? "…" : "").append(Json.str(m, "translation").hashCode());
         Ui.show(find(R.id.empty), all.isEmpty());
         if (key.toString().equals(shown)) return;
         shown = key.toString();
@@ -63,10 +64,19 @@ public class MessagesScreen extends Screen {
             boolean mine = Json.str(m, "from_user_id").equals(me);
             View v = LayoutInflater.from(requireContext()).inflate(R.layout.row_message, list, false);
             TextView text = v.findViewById(R.id.text), info = v.findViewById(R.id.info);
-            text.setText(Json.str(m, "text"));
+            String said = Json.str(m, "text"), translated = Json.str(m, "translation");
+            text.setText(translated.isEmpty() ? said : translated);
+            TextView other = v.findViewById(R.id.other);
+            Ui.show(other, !translated.isEmpty());
+            other.setText(R.string.see_original);
+            other.setOnClickListener(x -> {
+                boolean original = text.getText().toString().equals(translated);
+                text.setText(original ? said : translated);
+                other.setText(original ? R.string.see_translation : R.string.see_original);
+            });
             text.setBackgroundResource(mine ? R.drawable.card_main : R.drawable.card);
             text.setTextColor(requireContext().getColor(mine ? R.color.on_main : R.color.ink));
-            info.setText(Ui.join(mine ? "" : Json.str(m, "from_name"), Outbox.has(Json.str(m, "id")) ? "Sending…" : Day.when(Json.str(m, "created_at"))));
+            info.setText(Ui.join(mine ? "" : Json.str(m, "from_name"), Outbox.has(Json.str(m, "id")) ? Lang.s(R.string.sending) : Day.when(Json.str(m, "created_at"))));
             ((LinearLayout) v).setGravity(mine ? Gravity.END : Gravity.START);
             list.addView(v);
         }
