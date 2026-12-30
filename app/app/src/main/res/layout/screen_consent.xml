@@ -1,6 +1,6 @@
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android" style="@style/Scroll">
     <LinearLayout style="@style/Page" android:padding="24dp">
-        <LinearLayout android:id="@+id/languages" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/languages" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" />
         <TextView android:id="@+id/title" style="@style/T.Big" android:layout_marginTop="12dp" />
         <TextView android:id="@+id/text" style="@style/T.Mute" android:layout_marginTop="4dp" />
         <LinearLayout android:id="@+id/points" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
