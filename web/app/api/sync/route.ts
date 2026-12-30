@@ -30,7 +30,7 @@ export const maxDuration = 60;
 const MAX_ITEMS = 40;
 
 const actions: Record<string, (who: CircleContext, op: any) => Promise<unknown>> = {
-    dose: (who, op) => recordDose(who, op.medication_id, op.taken === true, { at: op.at, undo: op.undo === true }),
+    dose: (who, op) => recordDose(who, op.medication_id, op.taken === true, { at: op.at, date: op.date, time: op.time, undo: op.undo === true }),
     missed: (who, op) => reportMissed(who, op.medication_id),
     wellness: recordWellness,
     message: sendMessage,
