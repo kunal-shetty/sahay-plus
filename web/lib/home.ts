@@ -9,7 +9,9 @@ import { supabase } from "./supabase";
 import { listCircles, type CircleSummary } from "./circles";
 import { decodeMedicationNotes } from "./medication-meta";
 import { addDays, daysLeft, timesOf } from "./schedule";
-import { foodInstructionLabels } from "./types";
+import { foodText, type Lang } from "./language";
+import { reminderFor } from "./reminder-voice";
+import { sarvamReady } from "./sarvam";
 import { toLocalDateString } from "./utils";
 
 /** Unwraps a Supabase answer; a failed read must not look like an empty day. */
@@ -18,13 +20,13 @@ function rows(result: { data: unknown; error: unknown }): any[] {
     return (result.data as any[]) || [];
 }
 
-export async function loadHome(userId: string) {
+export async function loadHome(userId: string, lang: Lang = "en") {
     const circles = await listCircles(userId);
     const date = toLocalDateString();
     return {
         date,
         circles: await Promise.all(
-            circles.map((c) => (c.status === "active" ? loadCircle(userId, c, date) : summary(c))),
+            circles.map((c) => (c.status === "active" ? loadCircle(userId, c, date, lang) : summary(c))),
         ),
     };
 }
@@ -36,7 +38,7 @@ const summary = (c: CircleSummary) => ({
     receiver: { id: c.care_receiver.id, name: c.care_receiver.name },
 });
 
-async function loadCircle(userId: string, c: CircleSummary, date: string) {
+async function loadCircle(userId: string, c: CircleSummary, date: string, lang: Lang) {
     const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
     const inCircle = (table: string, columns: string) =>
         supabase.from(table).select(columns).eq("care_relationship_id", c.id);
@@ -105,7 +107,9 @@ async function loadCircle(userId: string, c: CircleSummary, date: string) {
                     start: m.start_date || null,
                     end: m.end_date || null,
                     since: m.times_since || {},
-                    food: meta.foodInstruction ? foodInstructionLabels[meta.foodInstruction] || "" : "",
+                    food: meta.foodInstruction ? foodText[lang][meta.foodInstruction] || "" : "",
+                    // Which spoken reminder to keep on the phone. Only the receiver's phone rings.
+                    voice: sarvamReady() && c.access === "receiver" ? reminderFor(m, lang).id : null,
                     about: m.simple_explanation || meta.simpleExplanation || cleanNotes || "",
                     refill: daysLeft(m),
                     stock: m.stock === null || m.stock === undefined ? null : Number(m.stock),
