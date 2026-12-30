@@ -17,8 +17,8 @@ android {
         applicationId = 'com.sahayplus.app'
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = '2.0'
+        versionCode = 3
+        versionName = '3.0'
         buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
         buildConfigField 'String', 'FIREBASE_APP_ID', firebase('firebaseAppId')
         buildConfigField 'String', 'FIREBASE_API_KEY', firebase('firebaseApiKey')
@@ -26,8 +26,21 @@ android {
         buildConfigField 'String', 'FIREBASE_SENDER_ID', firebase('firebaseSenderId')
     }
     buildFeatures { buildConfig = true }
+    // The signing key stays outside the project. Its place and passwords go in ~/.gradle/gradle.properties
+    // (docs/DEPLOYMENT.md). Without them a release is built unsigned, and phones refuse to install it.
+    signingConfigs {
+        if (findProperty('sahayKeystore')) {
+            release {
+                storeFile = file(findProperty('sahayKeystore'))
+                storePassword = findProperty('sahayKeystorePassword')
+                keyAlias = findProperty('sahayKeyAlias') ?: 'sahay-plus'
+                keyPassword = findProperty('sahayKeyPassword') ?: findProperty('sahayKeystorePassword')
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName('release')
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
