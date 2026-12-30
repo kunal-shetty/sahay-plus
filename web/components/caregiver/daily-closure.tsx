@@ -8,12 +8,15 @@
 
 import { useSahay } from "@/lib/sahay-context";
 import { quietButton } from "@/components/caregiver/ui";
+import { allDoses } from "@/lib/doses";
+import { toLocalDateString } from "@/lib/utils";
 
 export function DailyClosure() {
   const { data, closeDay, isDayClosed } = useSahay();
 
-  const total = data.medications.length;
-  const taken = data.medications.filter((m) => m.taken).length;
+  const doses = allDoses(data.medications).filter((d) => d.dose.date === toLocalDateString());
+  const total = doses.length;
+  const taken = doses.filter((d) => d.dose.taken).length;
   const allTaken = total > 0 && taken === total;
 
   if (total === 0 || (new Date().getHours() < 18 && !allTaken)) return null;
