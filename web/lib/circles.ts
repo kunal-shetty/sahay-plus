@@ -40,7 +40,8 @@ export interface CircleSummary {
     access: CircleAccess;
     status: "active" | "pending";
     care_receiver: { id: string; name: string; nickname: string | null };
-    primary_caregiver_id: string;
+    /** Null when no caregiver is left. */
+    primary_caregiver_id: string | null;
 }
 
 /**
@@ -70,7 +71,7 @@ export async function listCircles(userId: string): Promise<CircleSummary[]> {
             id: String(r.id),
             access: "receiver",
             status: "active",
-            primary_caregiver_id: String(r.caregiver_id),
+            primary_caregiver_id: r.caregiver_id ?? null,
             receiverId: String(r.care_receiver_id),
         });
     }
@@ -83,7 +84,7 @@ export async function listCircles(userId: string): Promise<CircleSummary[]> {
             id: String(rel.id),
             access: m.member_role === "primary" ? "primary" : "member",
             status: m.status === "active" ? "active" : "pending",
-            primary_caregiver_id: String(rel.caregiver_id),
+            primary_caregiver_id: rel.caregiver_id ?? null,
             receiverId: String(rel.care_receiver_id),
         });
     }
