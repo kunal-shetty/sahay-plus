@@ -52,8 +52,8 @@ in tests and screenshots.
 
 ## Database changes
 
-Change `database/schema.sql`, make the same change in `database/full-reset.sql`,
-and add a script that upgrades an existing project without deleting anything,
-as `database/push.sql` does. Update [the schema guide](docs/BACKEND_SCHEMA.md).
+Change `database/schema.sql` so that it also upgrades an existing project without
+deleting anything, and copy the change into `database/setup.sql` and
+`database/full-reset.sql`. A test checks that the three say the same. Update [the schema guide](docs/BACKEND_SCHEMA.md).
 
 By contributing you agree that your work is under the [MIT License](LICENSE).
