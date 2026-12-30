@@ -122,6 +122,7 @@ where id = '6bf08cde-e688-4991-8609-ae77bbeaf981';
 -- -----------------------------------------------------------------------------
 update public.medications
 set refill_days_left = 30,
+    stock = 30,
     updated_at = '2026-11-01 18:20:00+05:30'
 where id = '11111111-0000-4000-8000-000000000003'
   and refill_days_left < 30;
