@@ -6,6 +6,7 @@
  */
 
 import { authFetch } from "./auth-fetch";
+import type { Lang } from "./language";
 
 const BASE = "/api";
 
@@ -49,6 +50,10 @@ export const api = {
 
         /** The signed-in user's profile and every care circle they belong to. */
         me: () => request<{ user: any; circles: CircleSummary[] }>("/auth/me"),
+
+        /** The language this person reads messages in. */
+        setLanguage: (language: Lang) =>
+            request<{ user: any }>("/auth/me", { method: "PATCH", body: JSON.stringify({ language }) }),
     },
 
     /** Care codes (care receivers). */
