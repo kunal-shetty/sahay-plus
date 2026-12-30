@@ -134,17 +134,20 @@ export const api = {
          * @param {string} data.care_relationship_id - Associated relationship ID.
          * @param {string} data.name - Medication name.
          * @param {string} data.dosage - Dosage information.
-         * @param {string} data.time_of_day - Time of day for administration.
-         * @param {string} [data.time] - Specific clock time.
+         * @param {string[]} data.times - The planned times of a day, "HH:MM".
+         * @param {number[]} [data.weekdays] - 1 (Monday) to 7 (Sunday); empty means every day.
+         * @param {number} [data.stock] - How many tablets (or ml, puffs) are left.
+         * @param {number} [data.per_dose] - How many of those make one dose.
          * @param {string} [data.notes] - Additional notes.
          * @param {string} [data.simple_explanation] - Simplified version for the receiver.
-         * @param {number} [data.refill_days_left] - Days until refill needed.
          * @param {string} [data.pharmacist_note] - Notes from the pharmacist.
          * @returns {Promise<{ medication: any }>} The created medication.
          */
         create: (data: {
-            care_relationship_id: string; name: string; dosage: string; time_of_day: string;
-            time?: string; notes?: string; simple_explanation?: string; refill_days_left?: number; pharmacist_note?: string;
+            care_relationship_id: string; name: string; dosage: string;
+            times: string[]; weekdays?: number[]; start_date?: string | null; end_date?: string | null;
+            stock?: number | string | null; per_dose?: number | string;
+            notes?: string; simple_explanation?: string; pharmacist_note?: string;
         }) =>
             request<{ medication: any }>("/medications", { method: "POST", body: JSON.stringify(data) }),
 
@@ -166,23 +169,23 @@ export const api = {
             request<{ message: string }>(`/medications/${id}`, { method: "DELETE" }),
 
         /**
-         * Marks a medication as taken.
+         * Marks one dose as taken.
          * @param {string} id - The medication ID.
-         * @param {string} [markedBy] - User ID of the person marking it as taken.
+         * @param {Object} [dose] - The planned dose; without it, the one closest to now.
          * @returns {Promise<{ log: any }>} The medication log entry.
          */
-        take: (id: string) =>
-            request<{ log: any }>(`/medications/${id}/take`, { method: "POST", body: JSON.stringify({}) }),
+        take: (id: string, dose?: { date: string; time: string }) =>
+            request<{ log: any }>(`/medications/${id}/take`, { method: "POST", body: JSON.stringify({ date: dose?.date, time: dose?.time }) }),
 
         /**
-         * Marks a medication as skipped.
+         * Marks one dose as skipped.
          * @param {string} id - The medication ID.
-         * @param {string} [markedBy] - User ID of the person marking it as skipped.
+         * @param {Object} [dose] - The planned dose; without it, the one closest to now.
          * @param {string} [note] - Reason for skipping.
          * @returns {Promise<{ log: any }>} The medication log entry.
          */
-        skip: (id: string, note?: string) =>
-            request<{ log: any }>(`/medications/${id}/skip`, { method: "POST", body: JSON.stringify({ note }) }),
+        skip: (id: string, dose?: { date: string; time: string }, note?: string) =>
+            request<{ log: any }>(`/medications/${id}/skip`, { method: "POST", body: JSON.stringify({ note, date: dose?.date, time: dose?.time }) }),
     },
 
     /**
@@ -288,19 +291,12 @@ export const api = {
      */
     day: {
         /**
-         * Closes the day by recording medication adherence summary.
+         * Closes today. The server counts the doses.
          * @param {Object} data - Closure details.
          * @param {string} data.care_relationship_id - Associated relationship ID.
-         * @param {string} data.closed_by - User ID of the person closing the day.
-         * @param {boolean} [data.all_taken] - Whether all meds were taken.
-         * @param {number} [data.total_meds] - Total medications due.
-         * @param {number} [data.taken_count] - Number of medications actually taken.
          * @returns {Promise<{ closure: any }>} The closure record.
          */
-        close: (data: {
-            care_relationship_id: string;
-            all_taken?: boolean; total_meds?: number; taken_count?: number;
-        }) =>
+        close: (data: { care_relationship_id: string }) =>
             request<{ closure: any }>("/day/close", { method: "POST", body: JSON.stringify(data) }),
 
         /**
