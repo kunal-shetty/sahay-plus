@@ -67,6 +67,7 @@ public class MessagesScreen extends Screen {
             String said = Json.str(m, "text"), translated = Json.str(m, "translation");
             text.setText(translated.isEmpty() ? said : translated);
             TextView other = v.findViewById(R.id.other);
+            Ui.button(other);
             Ui.show(other, !translated.isEmpty());
             other.setText(R.string.see_original);
             other.setOnClickListener(x -> {
