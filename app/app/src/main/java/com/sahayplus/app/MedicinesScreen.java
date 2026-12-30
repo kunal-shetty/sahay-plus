@@ -18,9 +18,9 @@ public class MedicinesScreen extends Screen {
         for (JSONObject m : Json.list(c, "medicines")) {
             int refill = m.isNull("refill") ? -1 : m.optInt("refill", -1);
             String left = refill < 0 ? "" : refill == 1 ? "1 day left" : refill + " days left";
-            Ui.row(list, R.drawable.ic_pill, Ui.tint(list.getChildCount()), Json.str(m, "name"), Ui.join(Day.clock(Json.str(m, "time")), Json.str(m, "dosage"), Json.str(m, "food"), left),
+            Ui.row(list, R.drawable.ic_pill, Ui.tint(list.getChildCount()), Json.str(m, "name"), Ui.join(Doses.clocks(m), Doses.days(m, Day.of(System.currentTimeMillis())), Json.str(m, "dosage"), Json.str(m, "food"), left),
                     mine ? "Edit" : null, () -> host().push(MedicineScreen.of(Json.str(m, "id"))));
         }
-        if (list.getChildCount() == 0) Ui.empty(list, mine ? "Add the first medicine. Their phone will ring at its time." : "No medicines yet. The main caregiver can add them.");
+        if (list.getChildCount() == 0) Ui.empty(list, mine ? "Add the first medicine. Their phone will ring at its times." : "No medicines yet. The main caregiver can add them.");
     }
 }
