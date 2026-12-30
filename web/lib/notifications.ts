@@ -5,6 +5,7 @@
  */
 
 import { authFetch } from "./auth-fetch";
+import { inDemo } from "./demo-mode";
 
 /** needs_install: iPhones and iPads only allow it for a site on the home screen. */
 export type PushState = "on" | "off" | "blocked" | "unsupported" | "needs_install" | "not_configured";
@@ -21,6 +22,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 async function serverKey(): Promise<string | null> {
+  if (inDemo()) return null;
   const res = await fetch("/api/push");
   if (!res.ok) throw new Error("Could not reach Sahay+. Try again.");
   return (await res.json()).key ?? null;
