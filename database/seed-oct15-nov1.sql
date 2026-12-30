@@ -33,8 +33,8 @@ where id in ('4b3d2d00-e4fa-437b-8abd-16cde56cb5f7',
 -- -----------------------------------------------------------------------------
 insert into public.users (id, email, phone, name, nickname, role, care_code, prefer_voice_confirm, created_at)
 values
-  ('4b3d2d00-e4fa-437b-8abd-16cde56cb5f7', 'harsh@gmail.com',  '9876543210', 'Harsh',  'Dada', 'care_receiver', 'T9TSXM', false, '2026-08-07 21:05:00+05:30'),
-  ('a145aa99-d6a4-4981-9582-f481d3226236', 'kunal@gmail.com',  '9307630015', 'Kunal',  null,   'caregiver',     null,     false, '2026-08-07 21:00:00+05:30'),
+  ('4b3d2d00-e4fa-437b-8abd-16cde56cb5f7', 'harsh@gmail.com',  null, 'Harsh',  'Dada', 'care_receiver', 'T9TSXM', false, '2026-08-07 21:05:00+05:30'),
+  ('a145aa99-d6a4-4981-9582-f481d3226236', 'kunal@gmail.com',  null, 'Kunal',  null,   'caregiver',     null,     false, '2026-08-07 21:00:00+05:30'),
   ('73be6466-d69a-4184-bcd4-7160cd5d331e', 'sakshi@gmail.com', null,         'Sakshi', null,   'caregiver',     null,     false, '2026-08-07 21:10:00+05:30')
 on conflict (id) do update set
   email = excluded.email, phone = excluded.phone, name = excluded.name,
@@ -270,11 +270,11 @@ insert into public.messages (care_relationship_id, from_user_id, text, is_read, 
 -- 11. emergency + pharmacist contacts
 -- -----------------------------------------------------------------------------
 insert into public.emergency_contacts (care_relationship_id, name, relationship, phone, is_primary, created_at) values
-  ('6bf08cde-e688-4991-8609-ae77bbeaf981', 'Kunal',     'Son',    '9307630015', true,  '2026-10-10 10:10:00+05:30'),
-  ('6bf08cde-e688-4991-8609-ae77bbeaf981', 'Dr. Smith', 'Doctor', '9321834762', false, '2026-10-10 10:11:00+05:30');
+  ('6bf08cde-e688-4991-8609-ae77bbeaf981', 'Kunal',     'Son',    '00000 00001', true,  '2026-10-10 10:10:00+05:30'),
+  ('6bf08cde-e688-4991-8609-ae77bbeaf981', 'Dr. Smith', 'Doctor', '00000 00002', false, '2026-10-10 10:11:00+05:30');
 
 insert into public.pharmacist_contacts (care_relationship_id, name, phone, address, last_refill_confirm, note, created_at) values
-  ('6bf08cde-e688-4991-8609-ae77bbeaf981', 'Apollo Pharmacy', '9820012345', 'Shop 4, Hill Road, Bandra West, Mumbai',
+  ('6bf08cde-e688-4991-8609-ae77bbeaf981', 'Apollo Pharmacy', '00000 00003', 'Shop 4, Hill Road, Bandra West, Mumbai',
    '2026-10-12 18:30:00+05:30', 'Delivers within 2 hours, call before 8 PM', '2026-10-10 10:12:00+05:30');
 
 -- -----------------------------------------------------------------------------
