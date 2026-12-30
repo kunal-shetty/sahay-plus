@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { generateUniqueCareCode } from "@/lib/circles";
+import { langOf } from "@/lib/language";
 import {
     clientIp,
     enforceRateLimit,
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
         const password = String(body.password || "");
         const name = String(body.name || "").trim();
         const role = body.role;
+        const language = langOf(body.language);
 
         if (!EMAIL_RE.test(email) || email.length > 254) {
             throw new HttpError(400, "Please enter a valid email address.");
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
         const { data: user, error: profileError } = await supabase
             .from("users")
             .upsert(
-                { id: created.user.id, email, name, role, care_code },
+                { id: created.user.id, email, name, role, care_code, language },
                 { onConflict: "id" },
             )
             .select("id, email, name, role, care_code")
