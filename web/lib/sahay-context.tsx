@@ -35,6 +35,7 @@ import { allDoses, doseNow, isOpen, planOf, scheduleFromRow, withDose, withRow }
 import { daysLeft, dosesOn, type Planned } from '@/lib/schedule'
 import { api, type CircleSummary } from './api'
 import { authFetch } from './auth-fetch'
+import { inDemo, leaveDemo } from './demo-mode'
 import { langOf, type Lang } from './language'
 import { toLocalDateString } from './utils'
 import { showNotification, turnOffPush } from './notifications'
@@ -365,8 +366,10 @@ export function SahayProvider({ children }: { children: ReactNode }) {
    * one opened last time, else the first.
    */
   const loadProfile = useCallback(async (): Promise<void> => {
-    const { data: sessionData } = await supabase.auth.getSession()
-    if (!sessionData.session) return
+    if (!inDemo()) {
+      const { data: sessionData } = await supabase.auth.getSession()
+      if (!sessionData.session) return
+    }
 
     const { user: profile, circles, calls } = await api.auth.me()
     if (!profile || (profile.role !== 'caregiver' && profile.role !== 'care_receiver')) {
@@ -418,7 +421,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
       })
 
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
+      if (event === 'SIGNED_OUT' && !inDemo()) {
         setUser(null)
         setData(defaultAppData)
       }
@@ -482,6 +485,8 @@ export function SahayProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setUser(null)
     setData(defaultAppData)
+    // The example has its own way out; a real sign-in in this browser stays.
+    if (inDemo()) return leaveDemo()
     // The next person on this browser must not get this one's alerts.
     turnOffPush()
       .catch((err) => console.warn('[Sahay] push off failed:', err))
@@ -1997,7 +2002,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
    * Effect that sets up a Supabase realtime channel for caregiver notifications.
    */
   useEffect(() => {
-    if (!user || user.role !== 'caregiver') return
+    if (!user || user.role !== 'caregiver' || inDemo()) return
 
     const channel = supabase
       .channel(`caregiver-notifications-${user.id}`)
@@ -2155,7 +2160,7 @@ export function SahayProvider({ children }: { children: ReactNode }) {
    */
   useEffect(() => {
     const crId = user?.care_relationship_id
-    if (!crId) return
+    if (!crId || inDemo()) return
 
     const channel = supabase
       .channel(`care-sync-${crId}`)
