@@ -85,7 +85,7 @@ test.describe('Phase 1: Entry & Care Pairing Flow', () => {
       await page.goto(path);
       await expect(page).toHaveURL('/get-app', { timeout: 10000 });
     }
-    await expect(page.getByRole('heading', { name: 'Open Sahay+ on your phone' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sahay+ on your phone' })).toBeVisible();
   });
 
   test('Step 4b: should only create caregiver accounts', async ({ page }) => {
