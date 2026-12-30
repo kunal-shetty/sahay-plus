@@ -28,7 +28,7 @@ import java.util.List;
 final class Notes {
     private static final String GENTLE = "medicine", LOUD = "medicine_late", STILL = "medicine_waiting";
     private static final String URGENT = "urgent", MISSED = "missed", MESSAGES = "messages", UPDATES = "updates";
-    private static final String SEEN = "seen", MEDICINE = "medicine:", CHECK = "check", SIGNED_OUT = "signed_out";
+    private static final String SEEN = "seen", MEDICINE = "medicine:", CHECK = "check", SIGNED_OUT = "signed_out", TEST = "test", UPDATE = "update";
     private static final int REMEMBER = 200;
     /** While messages are on screen, a notification about one isn't needed. */
     static boolean reading;
@@ -62,6 +62,14 @@ final class Notes {
     }
     /** False on Android 14 and later when alarms may not cover the lock screen. */
     static boolean fullScreen(Context c) { return Build.VERSION.SDK_INT < 34 || c.getSystemService(NotificationManager.class).canUseFullScreenIntent(); }
+    /** The first channel that matters here and that the person has turned off or made silent, or null. */
+    static String quieted(Context c, boolean receiver) {
+        for (String id : receiver ? new String[]{GENTLE, LOUD} : new String[]{URGENT, MISSED}) {
+            NotificationChannel n = c.getSystemService(NotificationManager.class).getNotificationChannel(id);
+            if (n != null && (n.getImportance() < NotificationManager.IMPORTANCE_HIGH || n.getSound() == null)) return id;
+        }
+        return null;
+    }
     static PendingIntent open(Context c, String screen) {
         Intent i = new Intent(c, MainActivity.class).putExtra("open", screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(c, screen.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -150,6 +158,21 @@ final class Notes {
         Notification n = builder(c, URGENT, Lang.s(R.string.are_you_okay), Lang.s(R.string.jolt_note)).setSmallIcon(R.drawable.ic_alert)
                 .setCategory(NotificationCompat.CATEGORY_ALARM).setOngoing(true).setContentIntent(screen).setFullScreenIntent(screen, true).build();
         post(c, CHECK, n);
+    }
+    /** The test alarm: rings until someone answers, like a late medicine or an SOS. */
+    static void test(Context c, boolean receiver) {
+        PendingIntent screen = PendingIntent.getActivity(c, 1, new Intent(c, AlarmActivity.class).putExtra(AlarmActivity.TEST, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification n = builder(c, receiver ? LOUD : URGENT, Lang.s(R.string.health_test_title), Lang.s(R.string.health_test_works)).setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(screen).setFullScreenIntent(screen, true).build();
+        n.flags |= Notification.FLAG_INSISTENT;
+        post(c, TEST, n);
+    }
+    static void endTest(Context c) { cancel(c, TEST); }
+    /** Once for each version. Main thread only. */
+    static void update(Context c, int code, String version) {
+        if (!see(UPDATE + code)) return;
+        PendingIntent page = PendingIntent.getActivity(c, 2, Update.page(), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        post(c, UPDATE, builder(c, UPDATES, Lang.s(R.string.update), Lang.s(R.string.update_about, version)).setContentIntent(page).build());
     }
     static void endCheck(Context c) { cancel(c, CHECK); }
     static void signedOut(Context c) {
