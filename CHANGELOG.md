@@ -5,6 +5,9 @@ The most important changes, newest first.
 ## Unreleased
 
 ### Added
+- Medicines can be taken several times a day, on chosen weekdays, between two
+  dates, and at night. Every dose has its own alarm, record and warning.
+- Supply is an amount that goes down with each dose taken.
 - The server checks for late doses every minute, so caregivers are told even when
   every phone is off.
 - `/api/health`, and a check that the live app answers after each deploy.
