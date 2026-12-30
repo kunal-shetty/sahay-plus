@@ -113,7 +113,7 @@ function roleFromRequest(route: any, fallback: 'caregiver' | 'care_receiver'): '
 export function mockMe(role: 'caregiver' | 'care_receiver', linked = true) {
   const user = role === 'caregiver' ? mockCaregiverUser : mockSeniorUser;
   return {
-    user: { id: user.id, email: user.email, name: user.name, role: user.role, care_code: role === 'care_receiver' ? user.care_code : null },
+    user: { id: user.id, email: user.email, name: user.name, role: user.role, care_code: role === 'care_receiver' ? user.care_code : null, consent_version: 1 },
     circles: linked
       ? [
           {
