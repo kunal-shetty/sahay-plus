@@ -3,15 +3,16 @@
         <LinearLayout style="@style/Page" android:gravity="center">
             <ImageView android:layout_width="190dp" android:layout_height="190dp" android:importantForAccessibility="no" android:src="@drawable/art_medicine" />
             <TextView android:id="@+id/time" style="@style/T.H1" android:gravity="center" android:textColor="@color/main" android:layout_marginTop="12dp" />
-            <TextView style="@style/T.Mute" android:text="Time for your medicine" android:gravity="center" android:textSize="19sp" />
+            <TextView style="@style/T.Mute" android:text="@string/medicine_time" android:gravity="center" android:textSize="19sp" />
             <TextView android:id="@+id/name" style="@style/T.Big" android:gravity="center" android:layout_marginTop="14dp" />
             <TextView android:id="@+id/dosage" style="@style/T" android:gravity="center" android:textSize="21sp" android:layout_marginTop="4dp" />
             <TextView android:id="@+id/about" style="@style/T.Mute" android:gravity="center" android:textSize="19sp" android:layout_marginTop="6dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/hear" style="@style/Btn.Text" android:text="@string/hear_it" android:layout_gravity="center" android:layout_marginTop="8dp" app:icon="@drawable/ic_bell" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-        <com.google.android.material.button.MaterialButton android:id="@+id/took" style="@style/Btn.Big" android:text="I took it" app:icon="@drawable/ic_check" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/snooze" style="@style/Btn.SoftBig" android:text="Remind me in 10 minutes" app:icon="@drawable/ic_clock" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/dismiss" style="@style/Btn.Text" android:text="Not now" android:layout_gravity="center" android:layout_marginTop="4dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/took" style="@style/Btn.Big" android:text="@string/took" app:icon="@drawable/ic_check" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/snooze" style="@style/Btn.SoftBig" android:text="@string/remind_me" app:icon="@drawable/ic_clock" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/dismiss" style="@style/Btn.Text" android:text="@string/not_now" android:layout_gravity="center" android:layout_marginTop="4dp" />
     </LinearLayout>
 </LinearLayout>
