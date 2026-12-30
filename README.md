@@ -19,6 +19,11 @@ app is native Java. Voice, translation, prescription scans and backup calls use 
 > Sahay+ is not a medical device, and an SOS does not call an ambulance. See
 > [the user guide](docs/USER_GUIDE.md).
 
+![The Android app: the next medicine, the alarm in Hindi, the caregiver's home, and double-size text](docs/images/android.png)
+
+**Try it without an account:** open `/demo` on the website. It shows a made-up
+family in your browser only; nothing is saved or sent.
+
 ## Folders
 
 | Folder | What is in it |
@@ -46,15 +51,12 @@ You need Node 22.12 or newer and a Supabase project.
 To start again from nothing, run `database/full-reset.sql` instead of step 2. **It
 deletes all app data and every sign-in account in the project.**
 
-### Demo data
+### Example data
 
-`database/seed-oct15-nov1.sql`, then `database/seed-nov2.sql`, fill in a demo
-family. They only work in the original demo project, because they expect its
-three sign-in accounts (fixed user ids) to exist already.
-
-Demo logins, with passwords you choose in Supabase under Authentication > Users:
-`harsh@gmail.com` (care receiver), `kunal@gmail.com` (primary caregiver),
-`sakshi@gmail.com` (caregiver).
+`/demo` needs no database, so it also works before steps 1 and 2 are finished, with
+any value for the Supabase variables. It shows the caregiver's website, not the
+Android app. The older `database/seed-*.sql` files only work in the original demo
+project and not after `full-reset.sql`, because they need its accounts.
 
 ## Accounts and care teams
 
@@ -74,6 +76,7 @@ Demo logins, with passwords you choose in Supabase under Authentication > Users:
 | `/dashboard` | Caregiver | Alerts, today's medicines, check-in, recent activity |
 | `/caregiver/*` | Caregiver | Messages, emergency contacts, timeline, analytics, notes, wellness, history, doctor summary, pharmacist, roles |
 | `/login`, `/care-code`, `/onboarding` | Caregiver | Accounts and linking |
+| `/demo` | Everyone | The caregiver's website with a made-up family |
 | `/get-app` | Everyone | Download the Android app |
 | `/reset-password` | Everyone | Choose a new password, from the link in the email |
 | `/privacy` | Everyone | What Sahay+ keeps and who sees it, in three languages |
