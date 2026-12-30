@@ -10,12 +10,21 @@
         <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Dose, for example 1 tablet or 5mg">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/dosage" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:textSize="18sp" android:maxLength="50" android:importantForAutofill="no" />
         </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.button.MaterialButton android:id="@+id/time" style="@style/Btn.Soft" android:text="" app:icon="@drawable/ic_clock" />
+        <TextView style="@style/T.H2" android:text="When it\'s taken" android:layout_marginTop="18dp" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/times" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/addTime" style="@style/Btn.Soft" android:text="Add a time" app:icon="@drawable/ic_clock" />
+        <TextView style="@style/T.H2" android:text="On these days" android:layout_marginTop="18dp" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/weekdays" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/start" style="@style/Btn.Soft" android:text="" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/end" style="@style/Btn.Soft" android:text="" />
         <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="What it\'s for (optional)">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/about" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences|textMultiLine" android:textSize="18sp" android:maxLength="300" android:importantForAutofill="no" />
         </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Days of medicine left (optional)">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/refill" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:textSize="18sp" android:maxLength="4" android:importantForAutofill="no" />
+        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Amount left, in tablets or ml (optional)">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/stock" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="numberDecimal" android:textSize="18sp" android:maxLength="7" android:importantForAutofill="no" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Used per dose">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/perDose" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="numberDecimal" android:textSize="18sp" android:maxLength="7" android:importantForAutofill="no" />
         </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.button.MaterialButton android:id="@+id/save" style="@style/Btn" android:text="Save" android:layout_marginTop="20dp" app:icon="@drawable/ic_check" />
         <com.google.android.material.button.MaterialButton android:id="@+id/remove" style="@style/Btn.Text" android:text="Remove medicine" android:textColor="@color/bad" android:layout_gravity="center" android:layout_marginTop="8dp" />
