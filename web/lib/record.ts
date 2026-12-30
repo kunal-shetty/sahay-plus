@@ -27,6 +27,10 @@ const DAY_MS = 86_400_000;
 const ALREADY_SAVED = "23505";
 /** How late a dose is before the family is told. */
 export const MISSED_AFTER_MIN = 15;
+/** The server's own check gives up on a dose after this, when the phone stops asking too. */
+const STOP_TELLING_MIN = 180;
+/** Rows read at a time. Supabase never returns more than 1000. */
+const PAGE = 500;
 
 // ---- Small helpers ----
 
@@ -199,35 +203,104 @@ export async function recordDose(
     return log;
 }
 
+/** How many minutes late today's dose is, or null when it isn't late enough to tell anyone. */
+function minutesLate(med: any, now: Date): number | null {
+    const [h, m] = dueTime(med).split(":").map(Number);
+    const due = h * 60 + m;
+    const late = minutesOf(now) - due;
+    if (med.is_active === false || late < MISSED_AFTER_MIN) return null;
+    // Added today after its time: the first dose is tomorrow.
+    const added = new Date(med.created_at);
+    if (toLocalDateString(added) === toLocalDateString(now) && minutesOf(added) > due) return null;
+    return late;
+}
+
+/** Tells every caregiver about a late dose, once however often this is called. */
+async function tellMissed(med: any, name: string, late: number, now: Date) {
+    await notify(await circleCaregiverIds(med.care_relationship_id), {
+        type: "medication_reminder",
+        title: `${med.name} not taken yet`,
+        body: `${name} has not confirmed ${med.name}${med.dosage ? ` (${med.dosage})` : ""}, due ${clock(new Date(now.getTime() - late * 60_000))}.`,
+        once: `missed:${med.id}:${toLocalDateString(now)}`,
+    });
+}
+
 /**
  * A phone noticed a dose that is late.  The server checks that it really is,
  * and tells every caregiver once however many phones report it.
  */
 export async function reportMissed(who: CircleContext, medicationId: unknown, now = new Date()) {
     const med = await medicineIn(who, medicationId);
-    const date = toLocalDateString(now);
-    const [h, m] = dueTime(med).split(":").map(Number);
-    const late = minutesOf(now) - (h * 60 + m);
-    if (med.is_active === false || late < MISSED_AFTER_MIN) return;
-    // Added today after its time: the first dose is tomorrow.
-    const added = new Date(med.created_at);
-    if (toLocalDateString(added) === date && minutesOf(added) > h * 60 + m) return;
+    const late = minutesLate(med, now);
+    if (late === null) return;
 
     const { data: log, error } = await supabase
         .from("medication_logs")
         .select("*")
         .eq("medication_id", med.id)
-        .eq("date", date)
+        .eq("date", toLocalDateString(now))
         .maybeSingle();
     if (error) throw error;
     if (log) return; // taken, or skipped on purpose
+    await tellMissed(med, await receiverName(who), late, now);
+}
 
-    await notify(await circleCaregiverIds(who.relationship.id), {
-        type: "medication_reminder",
-        title: `${med.name} not taken yet`,
-        body: `${await receiverName(who)} has not confirmed ${med.name}${med.dosage ? ` (${med.dosage})` : ""}, due ${clock(new Date(now.getTime() - late * 60_000))}.`,
-        once: `missed:${med.id}:${date}`,
-    });
+/**
+ * The server's own look at every circle, once a minute, so a late dose is
+ * noticed even when every phone is off.
+ * @returns how many doses are late and still open.
+ */
+export async function checkLateDoses(now = new Date()): Promise<number> {
+    const late: { med: any; by: number }[] = [];
+    for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
+        const { data, error } = await supabase
+            .from("medications")
+            .select("*")
+            .eq("is_active", true)
+            .gt("id", after)
+            .order("id")
+            .limit(PAGE);
+        if (error) throw error;
+        for (const med of data || []) {
+            const by = minutesLate(med, now);
+            if (by !== null && by < STOP_TELLING_MIN) late.push({ med, by });
+        }
+        if (!data || data.length < PAGE) break;
+        after = data[data.length - 1].id;
+    }
+
+    let open = 0;
+    for (let i = 0; i < late.length; i += 100) {
+        const some = late.slice(i, i + 100);
+        const [logs, circles] = await Promise.all([
+            supabase
+                .from("medication_logs")
+                .select("medication_id")
+                .eq("date", toLocalDateString(now))
+                .in("medication_id", some.map((l) => l.med.id)),
+            supabase
+                .from("care_relationships")
+                .select("id, care_receiver_id")
+                .in("id", [...new Set(some.map((l) => l.med.care_relationship_id))]),
+        ]);
+        if (logs.error) throw logs.error;
+        if (circles.error) throw circles.error;
+        const people = await supabase
+            .from("users")
+            .select("id, name")
+            .in("id", (circles.data || []).map((c) => c.care_receiver_id));
+        if (people.error) throw people.error;
+
+        const done = new Set((logs.data || []).map((l) => l.medication_id));
+        const nameOf = new Map((people.data || []).map((p) => [p.id, p.name]));
+        const receiverOf = new Map((circles.data || []).map((c) => [c.id, nameOf.get(c.care_receiver_id)]));
+        for (const { med, by } of some) {
+            if (done.has(med.id)) continue; // taken, or skipped on purpose
+            open++;
+            await tellMissed(med, receiverOf.get(med.care_relationship_id) || "Your care receiver", by, now);
+        }
+    }
+    return open;
 }
 
 // ---- Check-ins and messages ----
