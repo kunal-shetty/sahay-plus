@@ -94,3 +94,29 @@ test('the download page works without an account', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Download for Android' })).toHaveAttribute('href', 'https://example.com/sahay-plus.apk');
   await expect(page.getByText('Version 3.0')).toBeVisible();
 });
+
+test('a number for backup calls can be saved and taken back', async ({ page }) => {
+  await setupMockApi(page, 'caregiver');
+  await injectSession(page, 'caregiver');
+  const me = mockMe('caregiver');
+  let phone: string | null = null;
+  await page.route(/\/api\/auth\/me/, async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const typed = route.request().postDataJSON().phone;
+      if (typed === '123') return route.fulfill(json({ error: 'Please enter an Indian mobile number with ten digits.' }, 400));
+      phone = typed || null;
+    }
+    await route.fulfill(json({ ...me, user: { ...me.user, phone }, calls: true }));
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  const field = page.getByLabel('Phone calls for SOS');
+  await field.fill('123');
+  await field.press('Enter');
+  await expect(page.getByText('Please enter an Indian mobile number')).toBeVisible();
+  await field.fill('+918888888888');
+  await field.press('Enter');
+  await page.getByRole('button', { name: 'Stop calls' }).click();
+  await expect(page.getByRole('button', { name: 'Stop calls' })).toHaveCount(0);
+  await expect(field).toHaveValue('');
+});
