@@ -22,6 +22,12 @@ time, it starts tomorrow.
 
 ## Website
 
+**Every page answers 404.** Vercel is building the wrong folder. Set **Root
+Directory** to `web` and deploy again.
+
+**`/api/health` says `late_doses_checked` is `false`.** Run `database/cron.sql`.
+If it was run, look for errors in the Supabase table `net._http_response`.
+
 **No notification pop-ups.** The browser may be blocking them: allow them for
 the site, then turn them on under Settings. With no tab open, they need VAPID keys.
 
