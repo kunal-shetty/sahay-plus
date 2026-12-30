@@ -222,6 +222,7 @@
     <string name="health_clock_off">बंद आहे. घड्याळ चुकले तर अलार्म चुकीच्या वेळी वाजेल.</string>
     <string name="health_maker">ऑटो-स्टार्ट</string>
     <string name="health_maker_about">ही कंपनी ॲप बंद करू शकते आणि आम्ही ते तपासू शकत नाही. Sahay+ ला आपोआप सुरू होऊ द्या आणि बॅकग्राउंडमध्ये चालू द्या.</string>
+    <string name="health_vivo">पुढच्या पानावर \"Background power consumption management\" उघडा आणि Sahay+ ला चालू द्या. फोनच्या सेटिंग्जमध्ये \"Autostart\" असेल, तर तेही Sahay+ साठी चालू करा.</string>
     <string name="health_test_title">अलार्म वाजवून पाहा</string>
     <string name="health_test">अलार्म वाजवा</string>
     <string name="health_test_about">या फोनवर अजून वाजवून पाहिला नाही.</string>
