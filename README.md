@@ -46,7 +46,8 @@ You need Node 22.12 or newer and a Supabase project.
 4. In `web/`, run `npm ci`, then `npm run dev`, and create accounts at `/login`.
 
 For a project that already has data, run `database/push.sql` instead of step 2.
-It adds what notifications need and deletes nothing. Run it before deploying.
+It adds what notifications need and deletes nothing. Run it before deploying, and
+`database/cron.sql` once the site is live.
 
 ### Demo data
 
@@ -54,7 +55,7 @@ It adds what notifications need and deletes nothing. Run it before deploying.
 family. They only work in the original demo project, because they expect its
 three sign-in accounts (fixed user ids) to exist already.
 
-Demo logins (password `Sahay@2026`, set by the first seed file):
+Demo logins, with passwords you choose in Supabase under Authentication > Users:
 `harsh@gmail.com` (care receiver), `kunal@gmail.com` (primary caregiver),
 `sakshi@gmail.com` (caregiver).
 
