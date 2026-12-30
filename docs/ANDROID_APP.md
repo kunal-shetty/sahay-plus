@@ -34,6 +34,21 @@ All classes are in `app/app/src/main/java/com/sahayplus/app/`.
 | `Help` | SOS: a 10 second countdown, then location if allowed |
 | `Jolts`, `Check` | Notices a possible fall and asks "Are you okay?" |
 | `Voice` | Records up to 8 seconds of "I took it" |
+| `Lang` | The chosen language, on the phone and in the account |
+| `Speech` | Says the reminder on the alarm screen |
+
+## Languages
+
+Everything a care receiver sees is in `res/values`, `values-hi` and `values-mr`.
+Use `Lang.s(R.string.…)` in Java, also for notifications. The caregiver's own
+screens are in English, with the text in the code; their choice of language is for
+messages. Medicine names and doses stay as the caregiver typed them.
+
+## Spoken reminders
+
+The server makes a recording for each medicine, and the phone keeps it, so it plays
+offline. Without one, the phone's own voice speaks, if it has the language. The alarm
+always rings first. It pauses only while the alarm screen is speaking, then rings on.
 
 ## Alarm times
 
@@ -65,4 +80,4 @@ for planned doses must match `web/lib/schedule.ts`.
 ```
 
 `DosesTest` covers schedules, ringing and late doses. `OfflineTest` covers changes made
-without a connection. Alarms, restarts and screens need a real phone.
+without a connection. `LangTest` checks that no text is missing in a language. Alarms, restarts and screens need a real phone.
