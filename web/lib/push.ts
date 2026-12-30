@@ -10,6 +10,7 @@
 
 import { createSign } from "crypto";
 import { sendNotification } from "web-push";
+import { langOf, type Lang } from "./language";
 import { supabase } from "./supabase";
 import { circleCaregiverIds } from "./server-auth";
 
@@ -26,6 +27,8 @@ export interface Note {
     type: NoteType;
     title: string;
     body: string;
+    /** The same in other languages, for people who chose one. */
+    in?: Partial<Record<Lang, { title: string; body: string }>>;
     /** Same key, same person: only the first one is saved and sent. */
     once?: string;
 }
@@ -49,11 +52,15 @@ export async function notify(userIds: string[], note: Note): Promise<number> {
     const people = [...new Set(userIds)];
     if (people.length === 0) return 0;
 
+    const language = note.in ? await languages(people) : new Map<string, Lang>();
+    const words = (userId: string) => {
+        const { title, body } = note.in?.[language.get(userId) || "en"] || note;
+        return { title: title.slice(0, 200), body: body.slice(0, 1000) };
+    };
     const rows = people.map((user_id) => ({
         user_id,
         type: note.type,
-        title: note.title.slice(0, 200),
-        body: note.body.slice(0, 1000),
+        ...words(user_id),
         sent_at: new Date().toISOString(),
         ...(note.once ? { dedupe_key: note.once } : {}),
     }));
@@ -73,10 +80,16 @@ export async function notify(userIds: string[], note: Note): Promise<number> {
     await deliver([...saved.keys()], (userId) => ({
         id: saved.get(userId)!,
         type: note.type,
-        title: note.title.slice(0, 200),
-        body: note.body.slice(0, 1000),
+        ...words(userId),
     }));
     return saved.size;
+}
+
+/** The language each person chose. */
+export async function languages(userIds: string[]): Promise<Map<string, Lang>> {
+    const { data, error } = await supabase.from("users").select("id, language").in("id", userIds);
+    if (error) console.error("[push] languages not read:", error.message);
+    return new Map((data || []).map((u: any) => [String(u.id), langOf(u.language)]));
 }
 
 /** Everyone in a circle except one person: the receiver and active caregivers. */
