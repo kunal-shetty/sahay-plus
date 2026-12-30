@@ -50,6 +50,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions.unitTests {
+        includeAndroidResources = true
+        // ScreensTest draws the real screens. -Ppictures=folder keeps the pictures. Its copy of Android (200 MB)
+        // is downloaded once; -Probolectric=folder uses one that is already there.
+        all {
+            maxHeapSize = '2g'
+            if (findProperty('pictures')) systemProperty 'pictures', findProperty('pictures')
+            if (findProperty('robolectric')) {
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', findProperty('robolectric')
+            }
+        }
+    }
 }
 
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
@@ -64,4 +77,5 @@ dependencies {
     implementation libs.firebase.messaging
     testImplementation libs.junit
     testImplementation libs.json // the one in android.jar is only a stub
+    testImplementation libs.robolectric
 }
