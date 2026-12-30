@@ -37,7 +37,8 @@ describe('setup.sql', () => {
     const body = (s: string, from: string, to?: string) => s.slice(s.indexOf(from), to ? s.indexOf(to) : undefined).replace(/\n-- =+\s*$/, '').trim();
     expect(block('setup.sql', 'schema\\.sql')).toBe(body(text('schema.sql'), '-- Required extensions', '\n-- DONE'));
     expect(block('setup.sql', 'cron\\.sql')).toBe(body(text('cron.sql'), 'create extension'));
-    for (const f of ['schema.sql', 'full-reset.sql']) expect(block(f, 'accounts')).toBe(block('accounts.sql', 'accounts'));
+    for (const part of ['accounts', 'calls'])
+      for (const f of ['schema.sql', 'full-reset.sql']) expect(block(f, part)).toBe(block(`${part}.sql`, part));
   });
 
   it('creates everything in an empty project, and can be run again', async () => {
@@ -109,5 +110,40 @@ describe('deleting an account', () => {
     await pg.exec(PEOPLE);
     await pg.exec(`delete from auth.users where id = ${RECEIVER}`);
     for (const t of ['care_relationships', 'medications', 'medication_logs', 'messages']) expect(Number(await one(pg, `select count(*) from ${t}`))).toBe(0);
+  });
+});
+
+describe('the monthly limit for calls', () => {
+  const book = (pg: any, kind: string, about: string, who = ANITA) =>
+    one(pg, `select book_call(${CIRCLE}, ${who}, '${kind}', '${about}', 14, 100, 40)`);
+
+  it('stops dose calls first, then every call, and never passes the limit', async () => {
+    const pg = await project('setup.sql');
+    await pg.exec(PEOPLE);
+    for (let i = 0; i < 4; i++) expect(await book(pg, 'dose', `d${i}`)).toMatch(/^[0-9a-f-]{36}$/); // 56 of 60
+    expect(await book(pg, 'dose', 'd4')).toBe('limit');
+    for (let i = 0; i < 3; i++) expect(await book(pg, 'sos', `s${i}`)).toMatch(/^[0-9a-f-]{36}$/); // 98 of 100
+    expect(await book(pg, 'sos', 's3')).toBe('limit');
+    expect(Number(await one(pg, 'select sum(cost) from calls'))).toBe(98);
+
+    await pg.exec(`update calls set created_at = now() - interval '40 days'`); // a new month
+    expect(await book(pg, 'dose', 'd5')).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('calls one person once about one thing, and keeps counting after they leave', async () => {
+    const pg = await project('setup.sql');
+    await pg.exec(PEOPLE);
+    await book(pg, 'sos', 'a');
+    expect(await book(pg, 'sos', 'a')).toBe('done');
+    expect(await book(pg, 'sos', 'a', VIKRAM)).toMatch(/^[0-9a-f-]{36}$/);
+    await pg.exec(`delete from auth.users where id in (${ANITA}, ${RECEIVER})`);
+    expect(Number(await one(pg, 'select sum(cost) from calls'))).toBe(28);
+  });
+
+  it('can only be used by the API', async () => {
+    const pg = await project('setup.sql');
+    await pg.exec('set role authenticated');
+    await expect(book(pg, 'sos', 'a')).rejects.toThrow(/permission denied/);
+    expect(Number(await one(pg, 'select count(*) from calls'))).toBe(0);
   });
 });
