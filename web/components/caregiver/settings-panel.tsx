@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import { LanguageSettings } from "@/components/caregiver/language-settings";
 import { NotificationSettings } from "@/components/caregiver/notification-settings";
 import { useSahay } from "@/lib/sahay-context";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </section>
 
         <NotificationSettings />
+        <LanguageSettings />
         </div>
 
         <section className={cn(card, "p-6")}>
