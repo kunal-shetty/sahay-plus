@@ -26,6 +26,7 @@ One row per account. `id` is the same as in Supabase `auth.users`.
 | `care_code` | VARCHAR(6) | Unique code caregivers enter to link; care receivers only |
 | `prefer_voice_confirm` | BOOLEAN | Voice confirmation mode |
 | `push_token` | TEXT | Not used yet |
+| `language` | TEXT | `en`, `hi` or `mr` |
 | `created_at` | TIMESTAMP | Account creation time |
 | `updated_at` | TIMESTAMP | Last update time |
 
@@ -222,7 +223,8 @@ Care messages between users.
 | `id` | UUID | Primary key |
 | `care_relationship_id` | UUID | FK → care_relationships |
 | `from_user_id` | UUID | FK → users |
-| `text` | TEXT | Message content |
+| `text` | TEXT | Message content, as written |
+| `translations` | JSONB | The same in other languages of the circle: `{"hi": "…"}` |
 | `is_read` | BOOLEAN | Read by a recipient |
 | `created_at` | TIMESTAMP | Sent time |
 
@@ -346,6 +348,7 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | POST | `/auth/register` | Create account (email, password, name, role); rate-limited |
 | POST | `/auth/session` | Android: `login`, `refresh` and `logout`; rate-limited |
 | GET | `/auth/me` | Current user and all their care circles |
+| PATCH | `/auth/me` | Change the person's `language` |
 | POST | `/care-code/regenerate` | Care receiver gets a new care code |
 
 ### Android app
@@ -435,10 +438,11 @@ against Supabase Auth (`supabase.auth.signInWithPassword`); the Android app uses
 | POST | `/cron/minute` | Looks for late doses; only the database's scheduler has the key |
 
 ### Voice
-All use Groq, need `GROQ_API_KEY`, and are rate-limited.
+All use Sarvam AI, need `SARVAM_API_KEY`, and are rate-limited.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/voice/transcribe` | Audio to text |
 | POST | `/voice/process` | Works out which medication a transcript refers to |
 | POST | `/voice/intake` | Android: a recording of "I took it" to the medicine it means |
+| GET | `/voice/reminder` | Android: the spoken reminder for one `medicine`, as MP3 |
