@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Mic, Square } from "lucide-react";
 import { useSahay } from "@/lib/sahay-context";
 import { cn } from "@/lib/utils";
-import { matchMedicationFromTranscript } from "@/lib/voice-matcher";
+import { doseSaid, matchMedicationFromTranscript } from "@/lib/voice-matcher";
 import { playSuccessChime, unlockAudioContext } from "@/lib/audio-chime";
 import { authFetch } from "@/lib/auth-fetch";
 
@@ -161,7 +161,7 @@ export function VoiceInput({ className }: VoiceInputProps) {
       const localMatch = matchMedicationFromTranscript(text, data.medications);
       if (localMatch.matchedMed && localMatch.confidence === "high") {
         playSuccessChime();
-        markMedicationTaken(localMatch.matchedMed.id, true);
+        markMedicationTaken(localMatch.matchedMed.id, true, doseSaid(localMatch.matchedMed, text));
         setStatus("success");
         setMessage(localMatch.feedbackMessage);
         return;
@@ -183,7 +183,8 @@ export function VoiceInput({ className }: VoiceInputProps) {
       if (procRes.ok && procData.success) {
         if (procData.medicationId) {
           playSuccessChime();
-          markMedicationTaken(String(procData.medicationId), true);
+          const med = data.medications.find((m) => m.id === String(procData.medicationId));
+          markMedicationTaken(String(procData.medicationId), true, med && doseSaid(med, text));
         }
         setStatus("success");
         setMessage(procData.message);
