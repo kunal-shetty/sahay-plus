@@ -28,6 +28,7 @@ It is for caregivers. A care receiver who signs in is sent to `/get-app`.
 | `lib/sarvam.ts` | Speech, translation and reading photos |
 | `lib/prescription.ts` | Turns a prescription into drafts, with fixed rules |
 | `lib/calls.ts` | Backup phone calls and what they cost |
+| `lib/demo.ts`, `lib/demo-mode.ts`, `app/demo/` | The example family |
 | `lib/push.ts` | Creates and sends notifications |
 | `public/sw.js` | Shows notifications when no tab is open |
 
@@ -37,6 +38,14 @@ Pages read everything from `useSahay()`. The context loads it once, then
 refreshes it every 3 seconds. A change shows immediately and is sent to the API.
 A message that is still being sent stays on screen until the server has it
 (`lib/messages.ts`).
+
+## The example at `/demo`
+
+`authFetch` hands every request to `lib/demo.ts`, which answers from memory. It lasts
+until the tab closes or someone leaves it; a refresh starts it again. When a page
+needs a new API route, answer it there too, or it says "This part is not in the
+example." Anything that skips `authFetch`, or writes to `localStorage`, must check
+`inDemo()` first. `tests/e2e/11-demo.spec.ts` fails if a request leaves the browser.
 
 ## Adding a page
 
