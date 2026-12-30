@@ -20,8 +20,8 @@ export async function POST(req: Request) {
         const { user } = await requireCircle(req, circleId);
         enforceRateLimit(`transcribe:${user.id}`, 30, 10 * 60_000);
 
-        const text = await transcribe(form);
         const today = (await loadMedicines(circleId)).filter((m) => m.is_active !== false && m.doses.length);
+        const text = await transcribe(form, today.map((m) => m.name));
         const medicines: Medication[] = today.map((m) => {
             const open = m.doses.find((d: Dose) => !d.taken && !d.skipped);
             return {
