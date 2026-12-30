@@ -44,6 +44,8 @@ export interface AppUser {
     language: Lang;
     /** What they agreed to (lib/consent.ts), or null. */
     consent_version: number | null;
+    /** Their own mobile number, if they want backup calls. */
+    phone: string | null;
 }
 
 /** How the caller relates to a care circle. */
@@ -90,7 +92,7 @@ export async function requireUser(req: Request): Promise<AppUser> {
 
     const { data: profile } = await supabase
         .from("users")
-        .select("id, email, name, nickname, role, care_code, language, consent_version")
+        .select("id, email, name, nickname, role, care_code, language, consent_version, phone")
         .eq("id", userId)
         .maybeSingle();
 
