@@ -35,6 +35,8 @@ Both are under Settings, on the website and in the app.
 | Messages, including a location sent with an SOS | The care circle |
 | Emergency and pharmacist contacts | The care circle |
 | Alerts and safety checks | The care circle |
+| Your number for backup calls, if you add it | You; Sarvam AI when it calls you |
+| Which backup calls were made, and what they cost | The server only |
 | Push addresses of phones and browsers | The server only |
 
 A caregiver who is waiting for approval sees none of it.
@@ -45,13 +47,20 @@ A caregiver who is waiting for approval sees none of it.
 | --- | --- |
 | Supabase | Everything above, and passwords in hashed form |
 | Vercel | Requests to the website and API, and page view statistics |
-| Sarvam AI | Voice recordings and the text of what was said, when someone uses voice, with the names of today's medicines; each medicine's name, dose and food note, for the spoken reminder; messages, when the circle reads more than one language |
+| Sarvam AI | Voice recordings and the text of what was said, when someone uses voice, with the names of today's medicines; each medicine's name, dose and food note, for the spoken reminder; messages, when the circle reads more than one language; photos of prescriptions, when a caregiver scans one; and for a backup call, the number, the name of the care receiver and what was said |
 | Google Firebase and browser push services | The text of notifications, if push is on |
 | WhatsApp, email, phone | Only what a caregiver chooses to share or call |
 
 Medicine names, doses and links are taken out of a message before it is translated,
 and put back after. How long Sarvam keeps what it gets is a setting of the Sarvam
 account, not of this code. Choose to keep nothing.
+
+**Prescription photos are different.** Sarvam's document reader keeps the photo and
+what it read for 45 days by default; only a contract with Sarvam changes that. The
+scan screen says so, and suggests covering names and addresses. Sahay+ itself never
+stores the photo.
+
+**Calls** can be recorded and written down by Sarvam. Choose the shortest time.
 
 ## On the device
 
